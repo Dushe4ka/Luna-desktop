@@ -39,7 +39,6 @@ export interface SettingsData {
   accessLevel: AccessLevel
   persona: Persona
   allowlist: string[]
-  hasOpenAIKey: boolean
   /** Ключ сохранён для выбранного провайдера. */
   hasKey: boolean
 }
@@ -99,10 +98,8 @@ export const IPC = {
   memoryDelete: 'luna:memory-delete',
   settingsGet: 'luna:settings-get',
   settingsSave: 'luna:settings-save',
-  settingsKey: 'luna:settings-key',
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
-  settingsHasKey: 'luna:settings-has-key',
   transcriptGet: 'luna:transcript-get',
   transcript: 'luna:transcript'
 } as const
@@ -125,10 +122,8 @@ export interface LunaAPI {
   getTranscript(): Promise<TranscriptItem[]>
   onTranscript(callback: (items: TranscriptItem[]) => void): () => void
   saveSettings(
-    patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }
+    patch: Partial<SettingsData> & { confirmFull?: boolean }
   ): Promise<SettingsData>
-  saveOpenAIKey(value: string): Promise<boolean>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
-  hasProviderKey(providerId: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>
 }

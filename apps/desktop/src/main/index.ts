@@ -36,9 +36,9 @@ import {
   type ToolContext,
   type ToolResult
 } from './agent'
-import { readSecret, saveSecret } from './secrets'
+import { getSecret, hasSecret, keyAccount, migrateLegacySecrets, setSecret } from './secrets'
 import { ProviderCache } from './provider'
-import { findProvider } from '../shared/providers'
+import { findProvider, PROVIDERS } from '../shared/providers'
 import {
   captureWindow,
   findAppWindow,
@@ -57,7 +57,7 @@ import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
 import { writeVault } from './memory/vault'
 import { join } from 'node:path'
 import { ASSISTANT_MODES } from '../shared/types'
-import { getSettings, hasOpenAIKey, loadSettings, saveSettings, type Settings } from './settings'
+import { getSettings, loadSettings, saveSettings, type Settings } from './settings'
 
 /** Горячая клавиша открытия ввода. В Electron это Option+Space на macOS. */
 const HOTKEY = 'Alt+Space'
@@ -146,11 +146,6 @@ function memoryAccess(): MemoryAccess {
   }
 }
 
-/** Имя записи в Keychain для ключа провайдера. У OpenAI сохраняем прежнее имя. */
-function keyAccount(providerId: string): string {
-  return providerId === 'openai' ? 'openai' : `provider-${providerId}`
-}
-
 function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   if (/abort/i.test(message)) return ''
@@ -187,7 +182,7 @@ function toolContext(): ToolContext {
       provider: s.searchProvider,
       searxngURL: s.searxngURL,
       model: s.model,
-      getOpenAIKey: () => readSecret('openai')
+      getOpenAIKey: () => getSecret('openai')
     }
   }
 }
@@ -231,7 +226,7 @@ async function submit(text: string): Promise<void> {
   const controller = new AbortController()
   activeTurn = controller
 
-  const got = await providers.get(getSettings(), process.env, (id) => readSecret(keyAccount(id)))
+  const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
   if ('error' in got) {
     update({ state: 'error', reply: got.error })
     return
@@ -458,8 +453,7 @@ function registerIpc(): void {
     const s = getSettings()
     return {
       ...s,
-      hasOpenAIKey: await hasOpenAIKey(),
-      hasKey: (await readSecret(keyAccount(s.provider))) !== null
+      hasKey: await hasSecret(keyAccount(s.provider))
     }
   })
   ipcMain.handle(
@@ -484,29 +478,25 @@ function registerIpc(): void {
       syncVault()
       return {
         ...next,
-        hasOpenAIKey: await hasOpenAIKey(),
-        hasKey: (await readSecret(keyAccount(next.provider))) !== null
+        hasKey: await hasSecret(keyAccount(next.provider))
       }
     }
   )
   ipcMain.handle(IPC.settingsProviderKey, async (_event, providerId: string, value: string) => {
     const key = String(value ?? '').trim()
     if (!findProvider(providerId)?.needsKey || key.length < 8 || key.length > 500) return false
-    const ok = await saveSecret(keyAccount(providerId), key)
+    const ok = await setSecret(keyAccount(providerId), key)
     if (ok) {
       providers.reset()
     }
     return ok
-  })
-  ipcMain.handle(IPC.settingsHasKey, async (_event, providerId: string) => {
-    return (await readSecret(keyAccount(providerId))) !== null
   })
   ipcMain.handle(IPC.settingsTest, async () => {
     const s = getSettings()
     const info = findProvider(s.provider)
     const base = s.baseURL || info?.baseURL || ''
     if (!base) return { ok: false, message: 'Адрес не задан.' }
-    const key = info?.needsKey ? ((await readSecret(keyAccount(s.provider))) ?? '') : ''
+    const key = info?.needsKey ? ((await getSecret(keyAccount(s.provider))) ?? '') : ''
     try {
       const res = await fetch(`${base.replace(/\/$/, '')}/models`, {
         headers: key ? { Authorization: `Bearer ${key}` } : {},
@@ -520,16 +510,6 @@ function registerIpc(): void {
         message: `Сервер недоступен: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`
       }
     }
-  })
-  ipcMain.handle(IPC.settingsKey, async (_event, value: string) => {
-    const key = String(value ?? '').trim()
-    // Простая проверка формата; сам ключ в логи и интерфейс не выводим.
-    if (!/^sk-[\w-]{20,}$/.test(key)) return false
-    const ok = await saveSecret('openai', key)
-    if (ok) {
-      providers.reset()
-    }
-    return ok
   })
   ipcMain.on(IPC.memoryDelete, (_event, kind: 'task' | 'memory', id: string) => {
     if (!store) return
@@ -545,12 +525,14 @@ function registerIpc(): void {
   ipcMain.on(IPC.decide, (_event, id: string, allow: boolean) => decideApproval(id, allow))
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.luna.desktop')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  await migrateLegacySecrets(PROVIDERS.filter((p) => p.needsKey).map((p) => keyAccount(p.id)))
 
   const s = loadSettings()
   setExcludedApps(s.excludedApps)

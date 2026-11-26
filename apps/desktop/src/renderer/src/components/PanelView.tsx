@@ -283,7 +283,7 @@ export function SettingsView(): ReactElement {
   if (!data) return <div className="menu" />
 
   const save = async (
-    patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }
+    patch: Partial<SettingsData> & { confirmFull?: boolean }
   ): Promise<void> => {
     const next = await window.luna.saveSettings(patch)
     setData(next)

@@ -14,7 +14,6 @@ import {
   type Persona,
   type SearchProviderId
 } from '../shared/types'
-import { readSecret } from './secrets'
 
 /**
  * Настройки Луны (файл settings.json в папке данных приложения).
@@ -116,9 +115,4 @@ function sanitize(input: Settings): Settings {
       .filter((a) => /^[a-z_]+:.+$/.test(a))
       .slice(0, 100)
   }
-}
-
-/** Есть ли ключ в Keychain. Сам ключ наружу не отдаём. */
-export async function hasOpenAIKey(): Promise<boolean> {
-  return (await readSecret('openai')) !== null
 }
