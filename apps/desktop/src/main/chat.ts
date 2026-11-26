@@ -189,6 +189,21 @@ function canAutoApprove(ctx: ToolContext, name: string, args: Record<string, unk
   })
 }
 
+/** Снимок окна уходит в облачную модель: без вопроса — только если это разрешает уровень доступа. */
+function screenshotAllowed(ctx: ToolContext): boolean {
+  const s = getSettings()
+  return autoApprove({
+    level: s.accessLevel,
+    allowlist: s.allowlist,
+    toolName: 'read_screenshot',
+    risk: 'screenshot',
+    args: {},
+    targetApp: ctx.foreground?.app ?? null,
+    explicitMemory: false,
+    dangerous: false
+  })
+}
+
 /** Отправляет запрос агенту и стримит ответ. Экран читаем, только если запрос про него. */
 export async function submit(text: string): Promise<void> {
   const trimmed = text.trim()
@@ -220,7 +235,7 @@ export async function submit(text: string): Promise<void> {
   // Всё, что касается экрана, живёт только в этом запросе (requestContext) и не попадает в историю.
   const screen = await readScreenForRequest(trimmed, foreground, {
     askScreenshot: async (description) =>
-      canAutoApprove(ctx, 'read_screenshot', {}) ||
+      screenshotAllowed(ctx) ||
       requestApproval({ id: randomUUID(), name: 'read_screenshot', args: {}, description }),
     journal
   })
