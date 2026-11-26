@@ -20,20 +20,22 @@ export class ApprovalQueue {
     })
   }
 
-  decide(id: string, allow: boolean): boolean {
+  /** Решение по карточке. Возвращает решённую карточку или null, если её уже нет. */
+  decide(id: string, allow: boolean): PendingApproval | null {
     const index = this.entries.findIndex((e) => e.id === id)
-    if (index === -1) return false
+    if (index === -1) return null
     const [entry] = this.entries.splice(index, 1)
     entry.resolve(allow)
     this.notify()
-    return true
+    return { id: entry.id, description: entry.description }
   }
 
-  cancelAll(): number {
-    const count = this.entries.length
-    for (const entry of this.entries.splice(0)) entry.resolve(false)
-    if (count) this.notify()
-    return count
+  /** Отклоняет всё ожидающее. Возвращает отменённые карточки. */
+  cancelAll(): PendingApproval[] {
+    const cancelled = this.entries.splice(0)
+    for (const entry of cancelled) entry.resolve(false)
+    if (cancelled.length) this.notify()
+    return cancelled.map(({ id, description }) => ({ id, description }))
   }
 
   current(): PendingApproval | null {

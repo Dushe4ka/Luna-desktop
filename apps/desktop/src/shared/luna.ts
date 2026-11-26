@@ -45,7 +45,7 @@ export interface SettingsData {
 
 /** Действия из стеклянного меню. */
 export type MenuActionId =
-  'history' | 'text' | 'listen' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
+  'history' | 'text' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
 
 /** Задача и запись памяти для экрана «Память и задачи». */
 export interface TaskItem {

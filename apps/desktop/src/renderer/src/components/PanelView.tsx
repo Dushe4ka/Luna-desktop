@@ -11,7 +11,6 @@ import { PROVIDERS, findProvider } from '../../../shared/providers'
 const MENU_ITEMS: { id: MenuActionId; label: string; hint?: string; danger?: boolean }[] = [
   { id: 'history', label: 'Память и задачи', hint: '⌘H' },
   { id: 'text', label: 'Написать текстом', hint: '⌘T' },
-  { id: 'listen', label: 'Слушать', hint: '⌥Space' },
   { id: 'mode', label: 'Режим' },
   { id: 'settings', label: 'Настройки', hint: '⌘,' },
   { id: 'pause', label: 'Пауза' },
@@ -306,7 +305,7 @@ export function SettingsView(): ReactElement {
   const saveKey = async (): Promise<void> => {
     const ok = await window.luna.saveProviderKey(data.provider, keyDraft)
     setKeyDraft('')
-    setStatus(ok ? 'Ключ сохранён в Keychain' : 'Ключ не принят: проверьте, что он полный')
+    setStatus(ok ? 'Ключ сохранён (зашифрован)' : 'Ключ не принят: проверьте, что он полный')
     void window.luna.getSettings().then(setData)
   }
 

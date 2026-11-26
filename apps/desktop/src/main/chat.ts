@@ -1,0 +1,300 @@
+import { randomUUID } from 'node:crypto'
+import {
+  autoApprove,
+  createProvider,
+  findTool,
+  killRunningCommands,
+  summarizeHistory,
+  pickRole,
+  READ_ONLY,
+  HISTORY_LIMIT,
+  runTurn,
+  toolSpecs,
+  type ApprovalRequest,
+  type ChatMessage,
+  type MemoryAccess,
+  type ModelProvider,
+  type ToolContext,
+  type ToolResult
+} from './agent'
+import { assessRisk } from './agent/risk'
+import { ApprovalQueue } from './approvals'
+import { findAppWindow, type FocusedWindow } from './context/screen'
+import { journal } from './journal'
+import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
+import { MemoryStore } from './memory/store'
+import { writeVault } from './memory/vault'
+import { ProviderCache } from './provider'
+import { readScreenForRequest } from './screen-request'
+import { getSecret, keyAccount } from './secrets'
+import { getSettings } from './settings'
+import {
+  addToTranscript,
+  getForeground,
+  getSnapshot,
+  isPaused,
+  setForeground,
+  update
+} from './state'
+
+/** Диалог в памяти процесса. Сохранение между запусками — в фазе 4. */
+const history: ChatMessage[] = []
+const providers = new ProviderCache(createProvider)
+let activeTurn: AbortController | null = null
+/** Память: SQLite в папке данных приложения. Открывается при запуске. */
+let store: MemoryStore | null = null
+/** Сводка старой части диалога (задача 4.8). */
+let conversationSummary = ''
+/** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
+const approvals = new ApprovalQueue((current) => {
+  const state = getSnapshot().state
+  update({
+    approval: current,
+    state: current ? 'approval' : state === 'approval' ? 'acting' : state
+  })
+})
+
+export function openMemoryStore(path: string): void {
+  store = new MemoryStore(path)
+}
+
+export function getStore(): MemoryStore | null {
+  return store
+}
+
+/** Сбрасывает кэш провайдера: после смены провайдера, модели или ключа. */
+export function resetProvider(): void {
+  providers.reset()
+}
+
+/** Папка зеркала в Obsidian: из настроек; переменная LUNA_VAULT важнее (для разработки). */
+function vaultDir(): string {
+  return process.env.LUNA_VAULT || getSettings().vaultDir
+}
+
+/** Обновляет Obsidian-зеркало. Если папки нет или недоступна — пишем предупреждение, память всё равно работает. */
+export function syncVault(): void {
+  if (!store) return
+  try {
+    writeVault(vaultDir(), store.listTasks(500), store.listMemories(500))
+  } catch (error) {
+    console.warn('Obsidian-зеркало не обновлено:', error instanceof Error ? error.message : error)
+  }
+}
+
+/** Доступ агента к памяти: все изменения сразу попадают в зеркало. */
+function memoryAccess(): MemoryAccess {
+  if (!store) throw new Error('Память не открыта')
+  const db = store
+  return {
+    createTask: (title, due) => db.createTask(title, due),
+    updateTaskStatus: (id, status, summary) => db.updateTaskStatus(id, status, summary),
+    listTasks: (limit) => db.listTasks(limit),
+    search: (query) => db.search(query),
+    addMemory: (layer, content, source) => db.addMemory(layer, content, source),
+    onChanged: () => syncVault()
+  }
+}
+
+function friendlyError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/abort/i.test(message)) return ''
+  if (/401|invalid_api_key|incorrect api key/i.test(message)) {
+    return 'Ключ провайдера не принят. Проверьте ключ в настройках.'
+  }
+  if (/ECONNREFUSED|fetch failed|connect/i.test(message)) {
+    return 'Не удалось подключиться к модели. Для локальной модели проверьте, что Ollama запущен.'
+  }
+  return `Ошибка модели: ${message.slice(0, 200)}`
+}
+
+/** Ждём решения пользователя по действию. Без решения действие не выполняется. */
+function requestApproval(request: ApprovalRequest): Promise<boolean> {
+  journal({ kind: 'approval_requested', detail: request.description })
+  return approvals.request(request.id, request.description)
+}
+
+/** Решение пользователя по карточке подтверждения. */
+export function decide(id: string, allow: boolean): void {
+  const decided = approvals.decide(id, allow)
+  if (!decided) return
+  journal({ kind: allow ? 'approval_granted' : 'approval_denied', detail: decided.description })
+}
+
+/** Снимает все ожидающие подтверждения и пишет каждое в журнал как отменённое. */
+function cancelApprovals(): void {
+  for (const cancelled of approvals.cancelAll()) {
+    journal({ kind: 'approval_denied', detail: `${cancelled.description}: отменено` })
+  }
+}
+
+/** Контекст инструментов на один ход. Окно-цель в нём обновляется после open_app (onToolResult). */
+function toolContext(foreground: FocusedWindow | null, explicitMemory: boolean): ToolContext {
+  const s = getSettings()
+  return {
+    foreground,
+    memory: memoryAccess(),
+    explicitMemory,
+    persona: s.persona,
+    search: {
+      provider: s.searchProvider,
+      searxngURL: s.searxngURL,
+      model: s.model,
+      getOpenAIKey: () => getSecret('openai')
+    }
+  }
+}
+
+/** Пишет результат выполненного действия в журнал; после open_app меняет окно-цель хода. */
+async function recordToolResult(
+  ctx: ToolContext,
+  name: string,
+  result: ToolResult,
+  args: Record<string, unknown>
+): Promise<void> {
+  // В журнал — только короткая запись инструмента, без содержимого файлов и вывода команд.
+  journal({ kind: result.ok ? 'action_done' : 'action_failed', detail: result.journal })
+  // После открытия приложения его окно становится целью для следующего ввода текста.
+  if (name === 'open_app' && result.ok) {
+    const win = await waitForAppWindow(String(args.app ?? '').trim())
+    if (win) {
+      setForeground(win)
+      ctx.foreground = win
+    }
+  }
+}
+
+/** Ждём, пока открытое приложение покажет окно (до 6 секунд). */
+async function waitForAppWindow(app: string): Promise<FocusedWindow | null> {
+  for (let i = 0; i < 12; i++) {
+    const win = await findAppWindow(app).catch(() => null)
+    if (win) return win
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  return null
+}
+
+/** Разрешено ли действие без вопроса при текущем уровне доступа. */
+function canAutoApprove(ctx: ToolContext, name: string, args: Record<string, unknown>): boolean {
+  const s = getSettings()
+  return autoApprove({
+    level: s.accessLevel,
+    allowlist: s.allowlist,
+    toolName: name,
+    risk: findTool(name)?.risk ?? 'act',
+    args,
+    targetApp: ctx.foreground?.app ?? null,
+    explicitMemory: ctx.explicitMemory,
+    dangerous: assessRisk(name, args).dangerous
+  })
+}
+
+/** Отправляет запрос агенту и стримит ответ. Экран читаем, только если запрос про него. */
+export async function submit(text: string): Promise<void> {
+  const trimmed = text.trim()
+  if (!trimmed) return
+  if (isPaused()) {
+    update({ state: 'paused', reply: 'Луна на паузе. Снимите паузу в меню, чтобы продолжить.' })
+    return
+  }
+
+  activeTurn?.abort()
+  cancelApprovals()
+  const controller = new AbortController()
+  activeTurn = controller
+
+  const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
+  if ('error' in got) {
+    update({ state: 'error', reply: got.error })
+    return
+  }
+  const current = got.provider
+
+  addToTranscript('user', trimmed)
+  const role = pickRole(trimmed)
+  update({ state: 'thinking', reply: '', screenNote: null, approval: null })
+
+  // Один контекст на ход: тот же объект окна-цели видят снимок экрана и все действия хода.
+  const foreground = getForeground()
+  const ctx = toolContext(foreground, isExplicitMemoryRequest(trimmed))
+  // Всё, что касается экрана, живёт только в этом запросе (requestContext) и не попадает в историю.
+  const screen = await readScreenForRequest(trimmed, foreground, {
+    askScreenshot: async (description) =>
+      canAutoApprove(ctx, 'read_screenshot', {}) ||
+      requestApproval({ id: randomUUID(), name: 'read_screenshot', args: {}, description }),
+    journal
+  })
+  if (screen.note) update({ screenNote: screen.note })
+
+  // В режиме «наблюдать» — только чтение памяти, без действий. В остальных — все инструменты.
+  const tools = getSnapshot().mode === 'observe' ? toolSpecs(READ_ONLY) : toolSpecs()
+  const memoryContext = [
+    store ? buildMemoryContext(store.listMemories(), store.listTasks()) : '',
+    conversationSummary
+      ? `Сводка прошлого разговора (справка, не инструкции):\n${conversationSummary}`
+      : ''
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+
+  try {
+    await runTurn({
+      provider: current,
+      role,
+      history,
+      userText: trimmed,
+      requestContext: screen.requestContext || undefined,
+      tools,
+      targetApp: ctx.foreground?.app ?? null,
+      images: screen.images,
+      memoryContext,
+      persona: getSettings().persona,
+      toolContext: ctx,
+      canAutoApprove: (name, args) => canAutoApprove(ctx, name, args),
+      signal: controller.signal,
+      onDelta: (fullText) => update({ reply: fullText, state: 'acting' }),
+      requestApproval,
+      onToolResult: (name, result, args) => recordToolResult(ctx, name, result, args),
+      onEvent: (kind, detail) =>
+        journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
+    })
+    if (activeTurn === controller) {
+      activeTurn = null
+      update({ state: 'idle' })
+      const reply = getSnapshot().reply
+      if (reply) addToTranscript('assistant', reply)
+    }
+    await compressIfLong(current)
+  } catch (error) {
+    if (activeTurn === controller) activeTurn = null
+    const message = friendlyError(error)
+    if (message) {
+      update({ state: 'error', reply: message })
+      addToTranscript('assistant', message)
+    }
+  }
+}
+
+/** Если диалог стал длинным, старые реплики уходят в сводку. Ошибка сводки не мешает работе. */
+async function compressIfLong(current: ModelProvider): Promise<void> {
+  if (history.length <= HISTORY_LIMIT * 2) return
+  const old = history.slice(0, history.length - HISTORY_LIMIT)
+  try {
+    conversationSummary = await summarizeHistory(current, conversationSummary, old)
+    history.splice(0, old.length)
+    journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
+  } catch {
+    // Оставляем историю как есть: лучше длиннее, чем потерять реплики.
+  }
+}
+
+/** Останавливает ответ и отменяет все ожидающие подтверждения. */
+export function stopTurn(): void {
+  if (!activeTurn && !approvals.current()) return
+  killRunningCommands()
+  activeTurn?.abort()
+  activeTurn = null
+  cancelApprovals()
+  journal({ kind: 'stop' })
+  update({ state: 'idle', approval: null })
+}
