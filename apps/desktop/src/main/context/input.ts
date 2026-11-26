@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 
 /**
  * Поиск поля ввода в окне и ввод текста через agent-desktop.
- * Вызывается только после подтверждения пользователя (см. agent/execute.ts).
+ * Вызывается только после подтверждения пользователя (см. agent/tools/desktop.ts).
  */
 
 const TEXT_ROLES = new Set([

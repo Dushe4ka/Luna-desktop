@@ -1,5 +1,5 @@
 import type { AccessLevel } from '../../shared/types'
-import { RISK } from './tools'
+import { findTool } from './tools/registry'
 
 /**
  * Уровни доступа (спека §6). Решаем, нужно ли спрашивать пользователя перед действием.
@@ -37,7 +37,8 @@ export function autoApprove(input: AccessInput): boolean {
     return input.level !== 'ask'
   }
 
-  const cls = RISK[input.toolName]
+  // Временно до задачи 6: класс риска из реестра. Инструменты 'auto' сюда не попадают (turn.ts).
+  const cls = findTool(input.toolName)?.risk
   if (cls === 'read') {
     return input.level === 'safe'
   }

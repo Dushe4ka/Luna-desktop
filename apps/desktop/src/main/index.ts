@@ -21,16 +21,19 @@ import {
 import {
   autoApprove,
   createProvider,
-  executeAction,
+  findTool,
+  killRunningCommands,
   summarizeHistory,
   pickRole,
   readProviderConfig,
+  READ_ONLY,
   runTurn,
-  TOOLS,
+  toolSpecs,
   type ApprovalRequest,
   type ChatMessage,
   type MemoryAccess,
-  type ModelProvider
+  type ModelProvider,
+  type ToolContext
 } from './agent'
 import { readSecret, saveSecret } from './secrets'
 import { findProvider } from '../shared/providers'
@@ -45,7 +48,6 @@ import {
   type FocusedWindow
 } from './context/screen'
 import { journal } from './journal'
-import { killRunningCommands } from './agent/system-tools'
 import { assessRisk } from './agent/risk'
 import { MemoryStore } from './memory/store'
 import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
@@ -53,7 +55,6 @@ import { writeVault } from './memory/vault'
 import { join } from 'node:path'
 import { ASSISTANT_MODES } from '../shared/types'
 import { getSettings, hasOpenAIKey, loadSettings, saveSettings, type Settings } from './settings'
-import { READ_TOOLS } from './agent'
 
 /** Горячая клавиша открытия ввода. В Electron это Option+Space на macOS. */
 const HOTKEY = 'Alt+Space'
@@ -134,19 +135,11 @@ function memoryAccess(): MemoryAccess {
   if (!store) throw new Error('Память не открыта')
   const db = store
   return {
-    createTask: (title: string, due: string | null) => db.createTask(title, due),
-    updateTaskStatus: (
-      id: string,
-      status: 'active' | 'waiting' | 'done' | 'postponed',
-      summary?: string
-    ) => db.updateTaskStatus(id, status, summary),
-    listTasks: (limit?: number) => db.listTasks(limit),
-    search: (query: string) => db.search(query),
-    addMemory: (
-      layer: 'profile' | 'pattern' | 'fact',
-      content: string,
-      source: 'explicit' | 'proposed'
-    ) => db.addMemory(layer, content, source),
+    createTask: (title, due) => db.createTask(title, due),
+    updateTaskStatus: (id, status, summary) => db.updateTaskStatus(id, status, summary),
+    listTasks: (limit) => db.listTasks(limit),
+    search: (query) => db.search(query),
+    addMemory: (layer, content, source) => db.addMemory(layer, content, source),
     onChanged: () => syncVault()
   }
 }
@@ -216,45 +209,36 @@ function decideApproval(id: string, allow: boolean): void {
   pending.resolve(allow)
 }
 
-/** Выполняет подтверждённое действие и пишет результат в журнал. */
-async function runTool(name: string, args: Record<string, unknown>): Promise<string> {
-  const result = await executeAction(name, args, {
+/** Контекст инструментов. Собираем на каждый вызов: окно-цель может смениться после open_app. */
+function toolContext(): ToolContext {
+  const s = getSettings()
+  return {
     foreground: foreground ? { app: foreground.app, windowId: foreground.windowId } : null,
     memory: memoryAccess(),
     explicitMemory: explicitThisTurn,
+    persona: s.persona,
     search: {
-      provider: getSettings().searchProvider,
-      searxngURL: getSettings().searxngURL,
-      model: getSettings().model
+      provider: s.searchProvider,
+      searxngURL: s.searxngURL,
+      model: s.model,
+      getOpenAIKey: () => readSecret('openai')
     }
-  })
-  const failed =
-    result.startsWith('Не удалось') ||
-    result.startsWith('Скрипт не выполнен') ||
-    result.startsWith('Не удалось запустить')
-  // В журнал — только описание действия, без содержимого файлов и вывода команд.
-  journal({
-    kind: failed ? 'action_failed' : 'action_done',
-    detail: describeForJournal(name, args, result)
-  })
-  // После открытия приложения его окно становится целью для следующего ввода текста.
-  if (name === 'open_app' && !failed) {
-    const app = String(args.app ?? '')
-    const win = await waitForAppWindow(app)
-    if (win) foreground = win
   }
-  return result
 }
 
-/** Короткая запись для журнала: что сделано, без содержимого. */
-function describeForJournal(name: string, args: Record<string, unknown>, result: string): string {
-  if (name === 'run_command')
-    return `$ ${String(args.command ?? '').slice(0, 200)} → ${result.includes('код 0') ? 'код 0' : 'см. вывод'}`
-  if (name === 'write_file' || name === 'edit_file' || name === 'read_file' || name === 'list_dir')
-    return `${name}: ${String(args.path ?? '')}`
-  if (name === 'search_files') return `search_files: ${String(args.pattern ?? '')}`
-  if (name === 'fetch_url') return `fetch_url: ${String(args.url ?? '')}`
-  return result.slice(0, 200)
+/** Выполняет подтверждённое действие и пишет результат в журнал. */
+async function runTool(name: string, args: Record<string, unknown>): Promise<string> {
+  const tool = findTool(name)
+  if (!tool) return `Неизвестное действие: ${name}`
+  const result = await tool.run(args, toolContext())
+  // В журнал — только короткая запись инструмента, без содержимого файлов и вывода команд.
+  journal({ kind: result.ok ? 'action_done' : 'action_failed', detail: result.journal })
+  // После открытия приложения его окно становится целью для следующего ввода текста.
+  if (name === 'open_app' && result.ok) {
+    const win = await waitForAppWindow(String(args.app ?? '').trim())
+    if (win) foreground = win
+  }
+  return result.text
 }
 
 /** Ждём, пока открытое приложение покажет окно (до 6 секунд). */
@@ -336,7 +320,7 @@ async function submit(text: string): Promise<void> {
   }
 
   // В режиме «наблюдать» — только чтение памяти, без действий. В остальных — все инструменты.
-  const tools = snapshot.mode === 'observe' ? TOOLS.filter((t) => READ_TOOLS.has(t.name)) : TOOLS
+  const tools = snapshot.mode === 'observe' ? toolSpecs(READ_ONLY) : toolSpecs()
   explicitThisTurn = isExplicitMemoryRequest(trimmed)
   const memoryContext = [
     store ? buildMemoryContext(store.listMemories(), store.listTasks()) : '',

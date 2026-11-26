@@ -1,4 +1,4 @@
-import { ACTION_TOOLS, ALLOWED_KEYS, describeAction, isSafeAppName } from './tools'
+import { findTool } from './tools/registry'
 import { assessRisk } from './risk'
 import { systemPrompt } from './roles'
 import type { ChatMessage, ModelProvider, RoleId, ToolCall, ToolSpec } from './types'
@@ -138,26 +138,24 @@ async function handleCall(
   } catch {
     return 'Аргументы инструмента не разобраны.'
   }
-  if (call.name === 'open_app' && !isSafeAppName(String(args.app ?? ''))) {
-    onEvent('tool_invalid', 'open_app: некорректное имя приложения')
-    return 'Некорректное имя приложения.'
+  const tool = findTool(call.name)
+  if (!tool) {
+    onEvent('tool_invalid', call.name)
+    return `Инструмент «${call.name}» недоступен.`
   }
-  if (
-    call.name === 'press_key' &&
-    !(ALLOWED_KEYS as readonly string[]).includes(String(args.key ?? ''))
-  ) {
-    onEvent('tool_invalid', 'press_key: клавиша не разрешена')
-    return 'Эта клавиша не разрешена.'
+  // Проверка аргументов — в самом инструменте (реестр). Ошибку видит модель.
+  const check = tool.parse(args)
+  if (!check.ok) {
+    onEvent('tool_invalid', `${call.name}: ${check.error}`)
+    return check.error
   }
-  if (call.name === 'type_text' && !String(args.text ?? '').trim()) {
-    onEvent('tool_invalid', 'type_text: пустой текст')
-    return 'Текст пустой.'
-  }
-  if (!ACTION_TOOLS.has(call.name)) return runTool(call.name, args)
+  args = check.args
+  // Задачи и просмотр памяти выполняются без подтверждения (обратимо и видно пользователю).
+  if (tool.risk === 'auto') return runTool(call.name, args)
   const risk = assessRisk(call.name, args)
   const description = risk.dangerous
-    ? `⚠ Опасно (${risk.reason}): ${describeAction(call.name, args, targetApp)}`
-    : describeAction(call.name, args, targetApp)
+    ? `⚠ Опасно (${risk.reason}): ${tool.describe(args, targetApp)}`
+    : tool.describe(args, targetApp)
   // Уровень доступа решает, нужен ли вопрос. Отправка всегда спрашивает (см. access.ts).
   if (canAutoApprove(call.name, args)) {
     onEvent('tool_auto', description)

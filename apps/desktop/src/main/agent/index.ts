@@ -4,21 +4,12 @@ export { pickRole, systemPrompt } from './roles'
 export { runTurn } from './turn'
 export { summarizeHistory } from './summary'
 export type { ApprovalRequest, TurnOptions } from './turn'
-export {
-  TOOLS,
-  ACTION_TOOLS,
-  AUTO_TOOLS,
-  READ_TOOLS,
-  RISK,
-  ALLOWED_KEYS,
-  describeAction,
-  isSafeAppName
-} from './tools'
-export { executeAction } from './execute'
+export { ALL_TOOLS, READ_ONLY, findTool, toolSpecs } from './tools/registry'
+export { killRunningCommands } from './tools/files'
 export { autoApprove, allowKey } from './access'
 export { assessRisk, classifyCommand } from './risk'
 export type { AccessInput } from './access'
-export type { MemoryAccess, ActionContext } from './execute'
+export type { MemoryAccess, ToolContext, ToolDefinition, ToolResult } from './tools/types'
 export type {
   ChatMessage,
   ChatRole,
