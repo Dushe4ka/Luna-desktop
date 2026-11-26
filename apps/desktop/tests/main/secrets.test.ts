@@ -67,13 +67,34 @@ describe('migrateAccounts', () => {
     const broken: Cipher = { ...cipher, decrypt: () => 'другое' }
     const s = new SecretStore(join(dir, 's.json'), broken)
     const deleted: string[] = []
-    await migrateAccounts(
+    const moved = await migrateAccounts(
       s,
       ['openai'],
       async () => 'sk-old-key',
       async (a) => void deleted.push(a)
     )
+    expect(moved).toBe(0)
     expect(deleted).toEqual([])
+  })
+  it('исключение при шифровании пропускает аккаунт, остальные переносятся', async () => {
+    const flaky: Cipher = {
+      ...cipher,
+      encrypt: (s) => {
+        if (s === 'sk-bad') throw new Error('boom')
+        return cipher.encrypt(s)
+      }
+    }
+    const s = new SecretStore(join(dir, 's.json'), flaky)
+    const deleted: string[] = []
+    const moved = await migrateAccounts(
+      s,
+      ['a', 'b'],
+      async (a) => (a === 'a' ? 'sk-bad' : 'sk-good'),
+      async (a) => void deleted.push(a)
+    )
+    expect(moved).toBe(1)
+    expect(deleted).toEqual(['b'])
+    expect(s.get('b')).toBe('sk-good')
   })
   it('уже перенесённый ключ не трогает', async () => {
     const s = new SecretStore(join(dir, 's.json'), cipher)
