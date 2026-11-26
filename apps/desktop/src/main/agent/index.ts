@@ -1,5 +1,4 @@
-export { readProviderConfig, createProvider } from './providers'
-export type { ProviderConfig } from './providers'
+export { createProvider } from './providers'
 export { pickRole, systemPrompt } from './roles'
 export { HISTORY_LIMIT, MAX_STEPS, runTurn } from './turn'
 export { summarizeHistory } from './summary'

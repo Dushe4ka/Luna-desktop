@@ -25,7 +25,6 @@ import {
   killRunningCommands,
   summarizeHistory,
   pickRole,
-  readProviderConfig,
   READ_ONLY,
   HISTORY_LIMIT,
   runTurn,
@@ -38,6 +37,7 @@ import {
   type ToolResult
 } from './agent'
 import { readSecret, saveSecret } from './secrets'
+import { ProviderCache } from './provider'
 import { findProvider } from '../shared/providers'
 import {
   captureWindow,
@@ -85,8 +85,7 @@ let foreground: FocusedWindow | null = null
 
 /** Диалог в памяти процесса. Сохранение между запусками — в фазе 4. */
 const history: ChatMessage[] = []
-let provider: ModelProvider | null = null
-let providerError: string | null = null
+const providers = new ProviderCache(createProvider)
 let activeTurn: AbortController | null = null
 /** Память: SQLite в папке данных приложения. Открывается при запуске. */
 let store: MemoryStore | null = null
@@ -150,36 +149,6 @@ function memoryAccess(): MemoryAccess {
 /** Имя записи в Keychain для ключа провайдера. У OpenAI сохраняем прежнее имя. */
 function keyAccount(providerId: string): string {
   return providerId === 'openai' ? 'openai' : `provider-${providerId}`
-}
-
-async function getProvider(): Promise<ModelProvider | null> {
-  if (provider || providerError) return provider
-  // Настройки задают провайдер, адрес и модель; переменные окружения важнее (для разработки).
-  const s = getSettings()
-  const info = findProvider(s.provider)
-  const config = readProviderConfig({
-    LUNA_PROVIDER: s.provider,
-    LUNA_MODEL: s.model,
-    LUNA_BASE_URL: s.baseURL || undefined,
-    ...process.env
-  })
-  if (!config.model) {
-    providerError = 'Укажите модель в настройках.'
-    return null
-  }
-  if (!config.baseURL) {
-    providerError = 'Укажите адрес сервера в настройках.'
-    return null
-  }
-  if (info?.needsKey && !config.apiKey) {
-    config.apiKey = (await readSecret(keyAccount(config.provider))) ?? ''
-  }
-  if (info?.needsKey && !config.apiKey) {
-    providerError = `Ключ для «${info.name}» не найден. Введите его в настройках.`
-    return null
-  }
-  provider = createProvider(config)
-  return provider
 }
 
 function friendlyError(error: unknown): string {
@@ -262,11 +231,12 @@ async function submit(text: string): Promise<void> {
   const controller = new AbortController()
   activeTurn = controller
 
-  const current = await getProvider()
-  if (!current) {
-    update({ state: 'error', reply: providerError ?? 'Модель не настроена.' })
+  const got = await providers.get(getSettings(), process.env, (id) => readSecret(keyAccount(id)))
+  if ('error' in got) {
+    update({ state: 'error', reply: got.error })
     return
   }
+  const current = got.provider
 
   addToTranscript('user', trimmed)
   const role = pickRole(trimmed)
@@ -508,8 +478,7 @@ function registerIpc(): void {
       // Что-то из настроек влияет на работу сразу.
       setExcludedApps(next.excludedApps)
       if (next.provider !== before.provider || next.model !== before.model) {
-        provider = null
-        providerError = null
+        providers.reset()
       }
       update({ mode: next.mode, fullAccess: next.accessLevel === 'full' })
       syncVault()
@@ -525,8 +494,7 @@ function registerIpc(): void {
     if (!findProvider(providerId)?.needsKey || key.length < 8 || key.length > 500) return false
     const ok = await saveSecret(keyAccount(providerId), key)
     if (ok) {
-      provider = null
-      providerError = null
+      providers.reset()
     }
     return ok
   })
@@ -559,8 +527,7 @@ function registerIpc(): void {
     if (!/^sk-[\w-]{20,}$/.test(key)) return false
     const ok = await saveSecret('openai', key)
     if (ok) {
-      provider = null
-      providerError = null
+      providers.reset()
     }
     return ok
   })
