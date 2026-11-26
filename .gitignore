@@ -3,13 +3,13 @@
 .env.*
 *.key
 *.pem
-credentials*
-secrets*
+credentials*.json
+secrets*.json
 **/credentials.toml
 
 # Память и данные пользователя (локальные)
-.luna/
-memory/
+/.luna/
+/memory/
 *.sqlite
 *.sqlite-journal
 *.db
