@@ -38,7 +38,10 @@ export interface TurnOptions {
   /** Выполняет подтверждённое действие и возвращает текст результата для модели. */
   runTool: (name: string, args: Record<string, unknown>) => Promise<string>
   /** Записывает событие в журнал. */
-  onEvent: (kind: 'tool_proposed' | 'tool_denied' | 'tool_invalid' | 'tool_auto', detail: string) => void
+  onEvent: (
+    kind: 'tool_proposed' | 'tool_denied' | 'tool_invalid' | 'tool_auto',
+    detail: string
+  ) => void
   signal?: AbortSignal
 }
 
@@ -47,10 +50,31 @@ export interface TurnOptions {
  * Возвращает итоговый текст ответа.
  */
 export async function runTurn(options: TurnOptions): Promise<string> {
-  const { provider, role, history, userText, tools, targetApp, images, memoryContext, persona, canAutoApprove, onDelta, requestApproval, runTool, onEvent, signal } = options
+  const {
+    provider,
+    role,
+    history,
+    userText,
+    tools,
+    targetApp,
+    images,
+    memoryContext,
+    persona,
+    canAutoApprove,
+    onDelta,
+    requestApproval,
+    runTool,
+    onEvent,
+    signal
+  } = options
   history.push({ role: 'user', content: userText })
   const messages: ChatMessage[] = [
-    { role: 'system', content: memoryContext ? `${systemPrompt(role, persona)}\n\n${memoryContext}` : systemPrompt(role, persona) },
+    {
+      role: 'system',
+      content: memoryContext
+        ? `${systemPrompt(role, persona)}\n\n${memoryContext}`
+        : systemPrompt(role, persona)
+    },
     ...history.slice(-HISTORY_LIMIT)
   ]
   // Картинка прикрепляется только к текущему вопросу; в историю она не попадает.
@@ -75,7 +99,15 @@ export async function runTurn(options: TurnOptions): Promise<string> {
 
       messages.push({ role: 'assistant', content: text, toolCalls: calls })
       for (const call of calls) {
-        const result = await handleCall(call, known, targetApp, canAutoApprove, requestApproval, runTool, onEvent)
+        const result = await handleCall(
+          call,
+          known,
+          targetApp,
+          canAutoApprove,
+          requestApproval,
+          runTool,
+          onEvent
+        )
         messages.push({ role: 'tool', content: result, toolCallId: call.id })
       }
     }
@@ -110,7 +142,10 @@ async function handleCall(
     onEvent('tool_invalid', 'open_app: некорректное имя приложения')
     return 'Некорректное имя приложения.'
   }
-  if (call.name === 'press_key' && !(ALLOWED_KEYS as readonly string[]).includes(String(args.key ?? ''))) {
+  if (
+    call.name === 'press_key' &&
+    !(ALLOWED_KEYS as readonly string[]).includes(String(args.key ?? ''))
+  ) {
     onEvent('tool_invalid', 'press_key: клавиша не разрешена')
     return 'Эта клавиша не разрешена.'
   }

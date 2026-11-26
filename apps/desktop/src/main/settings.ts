@@ -57,7 +57,10 @@ let current: Settings = { ...DEFAULT_SETTINGS }
 export function loadSettings(): Settings {
   filePath = join(app.getPath('userData'), 'settings.json')
   try {
-    current = sanitize({ ...DEFAULT_SETTINGS, ...(JSON.parse(readFileSync(filePath, 'utf8')) as Partial<Settings>) })
+    current = sanitize({
+      ...DEFAULT_SETTINGS,
+      ...(JSON.parse(readFileSync(filePath, 'utf8')) as Partial<Settings>)
+    })
   } catch {
     current = { ...DEFAULT_SETTINGS }
   }
@@ -78,18 +81,33 @@ export function saveSettings(patch: Partial<Settings>): Settings {
 /** Проверяем значения из интерфейса: лишнего не пропускаем. */
 function sanitize(input: Settings): Settings {
   return {
-    provider: PROVIDERS.some((p) => p.id === input.provider) ? input.provider : DEFAULT_SETTINGS.provider,
-    model: String(input.model ?? '').trim().slice(0, 80),
-    baseURL: String(input.baseURL ?? '').trim().slice(0, 300),
-    searchProvider: ['wikipedia', 'searxng', 'openai'].includes(String(input.searchProvider)) ? input.searchProvider : DEFAULT_SETTINGS.searchProvider,
-    searxngURL: String(input.searxngURL ?? '').trim().slice(0, 300),
-    vaultDir: String(input.vaultDir ?? '').trim().slice(0, 500) || DEFAULT_SETTINGS.vaultDir,
+    provider: PROVIDERS.some((p) => p.id === input.provider)
+      ? input.provider
+      : DEFAULT_SETTINGS.provider,
+    model: String(input.model ?? '')
+      .trim()
+      .slice(0, 80),
+    baseURL: String(input.baseURL ?? '')
+      .trim()
+      .slice(0, 300),
+    searchProvider: ['wikipedia', 'searxng', 'openai'].includes(String(input.searchProvider))
+      ? input.searchProvider
+      : DEFAULT_SETTINGS.searchProvider,
+    searxngURL: String(input.searxngURL ?? '')
+      .trim()
+      .slice(0, 300),
+    vaultDir:
+      String(input.vaultDir ?? '')
+        .trim()
+        .slice(0, 500) || DEFAULT_SETTINGS.vaultDir,
     excludedApps: (Array.isArray(input.excludedApps) ? input.excludedApps : [])
       .map((a) => String(a).trim().slice(0, 80))
       .filter(Boolean)
       .slice(0, 50),
     mode: MODES.includes(input.mode) ? input.mode : DEFAULT_SETTINGS.mode,
-    accessLevel: LEVELS.includes(input.accessLevel) ? input.accessLevel : DEFAULT_SETTINGS.accessLevel,
+    accessLevel: LEVELS.includes(input.accessLevel)
+      ? input.accessLevel
+      : DEFAULT_SETTINGS.accessLevel,
     persona: input.persona === 'male' ? 'male' : 'female',
     allowlist: (Array.isArray(input.allowlist) ? input.allowlist : [])
       .map((a) => String(a).trim().slice(0, 120))

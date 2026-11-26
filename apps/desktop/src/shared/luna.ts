@@ -2,7 +2,8 @@
 // Не содержит ни одного секрета и не зависит от Electron.
 
 /** Состояние значка Луны. */
-export type OrbState = 'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
+export type OrbState =
+  'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
 
 /** Что показывает панель, которая открывается от значка. */
 export type PanelView = 'menu' | 'input' | 'memory' | 'settings'
@@ -37,7 +38,8 @@ export interface SettingsData {
 export type AssistantMode = 'observe' | 'assist'
 
 /** Действия из стеклянного меню. */
-export type MenuActionId = 'history' | 'text' | 'listen' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
+export type MenuActionId =
+  'history' | 'text' | 'listen' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
 
 /** Задача и запись памяти для экрана «Память и задачи». */
 export interface TaskItem {
@@ -115,7 +117,9 @@ export interface LunaAPI {
   getSettings(): Promise<SettingsData>
   getTranscript(): Promise<TranscriptItem[]>
   onTranscript(callback: (items: TranscriptItem[]) => void): () => void
-  saveSettings(patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }): Promise<SettingsData>
+  saveSettings(
+    patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }
+  ): Promise<SettingsData>
   saveOpenAIKey(value: string): Promise<boolean>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
   hasProviderKey(providerId: string): Promise<boolean>

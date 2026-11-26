@@ -27,7 +27,11 @@ export class OpenAICompatibleProvider implements ModelProvider {
       if (piece) yield piece
     }
   }
-  async *streamWithTools(messages: ChatMessage[], tools: ToolSpec[], signal?: AbortSignal): AsyncGenerator<ModelEvent> {
+  async *streamWithTools(
+    messages: ChatMessage[],
+    tools: ToolSpec[],
+    signal?: AbortSignal
+  ): AsyncGenerator<ModelEvent> {
     const response = await this.client.chat.completions.create(
       {
         model: this.model,
@@ -55,7 +59,8 @@ export class OpenAICompatibleProvider implements ModelProvider {
       }
     }
     for (const slot of pending.values()) {
-      if (slot.name) yield { type: 'tool_call', call: { id: slot.id, name: slot.name, arguments: slot.args } }
+      if (slot.name)
+        yield { type: 'tool_call', call: { id: slot.id, name: slot.name, arguments: slot.args } }
     }
   }
 }
@@ -81,7 +86,10 @@ function toWireMessage(message: ChatMessage): OpenAI.Chat.ChatCompletionMessageP
       role: 'user',
       content: [
         { type: 'text' as const, text: message.content },
-        ...message.images.map((url) => ({ type: 'image_url' as const, image_url: { url, detail: 'auto' as const } }))
+        ...message.images.map((url) => ({
+          type: 'image_url' as const,
+          image_url: { url, detail: 'auto' as const }
+        }))
       ]
     }
   }
@@ -103,7 +111,10 @@ export interface ProviderConfig {
 export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   const id = env.LUNA_PROVIDER || 'openai'
   const info = findProvider(id) ?? findProvider('openai')!
-  const apiKey = info.id === 'ollama' ? 'ollama' : env.LUNA_API_KEY || (info.id === 'openai' ? env.OPENAI_API_KEY || '' : '')
+  const apiKey =
+    info.id === 'ollama'
+      ? 'ollama'
+      : env.LUNA_API_KEY || (info.id === 'openai' ? env.OPENAI_API_KEY || '' : '')
   return {
     provider: info.id,
     model: env.LUNA_MODEL || info.defaultModel,

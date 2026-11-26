@@ -53,7 +53,10 @@ export function autoApprove(input: AccessInput): boolean {
     case 'allowlist': {
       const app = String(input.args.app ?? input.targetApp ?? '')
       const command = String(input.args.command ?? '')
-      return input.allowlist.includes(`${input.toolName}:${app}`) || (command !== '' && input.allowlist.includes(`${input.toolName}:${command}`))
+      return (
+        input.allowlist.includes(`${input.toolName}:${app}`) ||
+        (command !== '' && input.allowlist.includes(`${input.toolName}:${command}`))
+      )
     }
   }
 }

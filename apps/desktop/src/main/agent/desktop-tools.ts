@@ -13,15 +13,27 @@ const TIMEOUT_MS = 20000
 
 function ad(args: string[]): Promise<{ ok: boolean; data?: unknown; error?: string }> {
   return new Promise((resolve) => {
-    execFile('agent-desktop', args, { timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 }, (error, stdout) => {
-      try {
-        const parsed = JSON.parse(stdout) as { ok: boolean; data?: unknown; error?: { code?: string; message?: string } }
-        if (parsed.ok) return resolve({ ok: true, data: parsed.data })
-        return resolve({ ok: false, error: `${parsed.error?.code ?? 'ОШИБКА'}: ${parsed.error?.message ?? 'не удалось'}` })
-      } catch {
-        return resolve({ ok: false, error: error ? error.message.slice(0, 200) : 'пустой ответ' })
+    execFile(
+      'agent-desktop',
+      args,
+      { timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 },
+      (error, stdout) => {
+        try {
+          const parsed = JSON.parse(stdout) as {
+            ok: boolean
+            data?: unknown
+            error?: { code?: string; message?: string }
+          }
+          if (parsed.ok) return resolve({ ok: true, data: parsed.data })
+          return resolve({
+            ok: false,
+            error: `${parsed.error?.code ?? 'ОШИБКА'}: ${parsed.error?.message ?? 'не удалось'}`
+          })
+        } catch {
+          return resolve({ ok: false, error: error ? error.message.slice(0, 200) : 'пустой ответ' })
+        }
       }
-    })
+    )
   })
 }
 
@@ -35,7 +47,10 @@ interface SnapNode {
 }
 
 /** Список элементов, с которыми можно работать, с их ссылками. */
-export async function snapshotTool(app: string | undefined, windowId: string | undefined): Promise<string> {
+export async function snapshotTool(
+  app: string | undefined,
+  windowId: string | undefined
+): Promise<string> {
   const args = ['snapshot', '-i', '--compact', '--timeout-ms', '5000']
   if (windowId) args.push('--window-id', windowId)
   else if (app) args.push('--app', app)
@@ -57,7 +72,10 @@ export async function snapshotTool(app: string | undefined, windowId: string | u
   }
   if (data.tree) walk(data.tree)
   const head = `Снимок ${data.snapshot_id ?? ''}. Ссылки действительны только для этого снимка.`
-  return asData('Элементы (ссылка | роль | название | действия)', `${head}\n${lines.join('\n') || '(элементов нет)'}`)
+  return asData(
+    'Элементы (ссылка | роль | название | действия)',
+    `${head}\n${lines.join('\n') || '(элементов нет)'}`
+  )
 }
 
 export async function clickTool(ref: string): Promise<string> {
@@ -67,7 +85,14 @@ export async function clickTool(ref: string): Promise<string> {
 
 export async function scrollTool(ref: string, direction: string, amount: number): Promise<string> {
   const dir = ['up', 'down', 'left', 'right'].includes(direction) ? direction : 'down'
-  const res = await ad(['scroll', ref, '--direction', dir, '--amount', String(Math.min(Math.max(amount || 3, 1), 20))])
+  const res = await ad([
+    'scroll',
+    ref,
+    '--direction',
+    dir,
+    '--amount',
+    String(Math.min(Math.max(amount || 3, 1), 20))
+  ])
   return res.ok ? `Прокручено: ${dir}.` : `Не прокрутилось: ${res.error}`
 }
 
@@ -77,7 +102,9 @@ export async function listWindowsTool(app: string | undefined): Promise<string> 
   const res = await ad(args)
   if (!res.ok) return `Не получилось: ${res.error}`
   const data = res.data as { app_name: string; id: string; title: string; visible: boolean }[]
-  const lines = data.filter((w) => w.visible).map((w) => `${w.id} | ${w.app_name} | ${w.title.slice(0, 80)}`)
+  const lines = data
+    .filter((w) => w.visible)
+    .map((w) => `${w.id} | ${w.app_name} | ${w.title.slice(0, 80)}`)
   return asData('Окна (id | приложение | заголовок)', lines.join('\n') || '(окон нет)')
 }
 
@@ -120,13 +147,19 @@ export async function webSearchTool(query: string, model: string): Promise<strin
     } as never)
     const text = (response as unknown as { output_text?: string }).output_text ?? ''
     const sources: string[] = []
-    for (const item of ((response as unknown as { output?: unknown[] }).output ?? []) as { content?: { annotations?: { url?: string; title?: string }[] }[] }[]) {
+    for (const item of ((response as unknown as { output?: unknown[] }).output ?? []) as {
+      content?: { annotations?: { url?: string; title?: string }[] }[]
+    }[]) {
       for (const c of item.content ?? []) {
-        for (const a of c.annotations ?? []) if (a.url) sources.push(`${a.title ?? a.url} — ${a.url}`)
+        for (const a of c.annotations ?? [])
+          if (a.url) sources.push(`${a.title ?? a.url} — ${a.url}`)
       }
     }
     const uniq = [...new Set(sources)].slice(0, 8)
-    return asData('Результаты поиска', `${text}${uniq.length ? `\nИсточники:\n${uniq.join('\n')}` : ''}`)
+    return asData(
+      'Результаты поиска',
+      `${text}${uniq.length ? `\nИсточники:\n${uniq.join('\n')}` : ''}`
+    )
   } catch (error) {
     return `Поиск не выполнен: ${error instanceof Error ? error.message.slice(0, 200) : String(error)}`
   }

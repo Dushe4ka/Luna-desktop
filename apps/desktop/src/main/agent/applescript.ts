@@ -12,13 +12,18 @@ export function runAppleScript(script: string): Promise<string> {
     return Promise.resolve(`Скрипт пустой или длиннее ${MAX_SCRIPT_CHARS} символов.`)
   }
   return new Promise((resolve) => {
-    execFile('osascript', ['-e', script], { timeout: 20000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error) {
-        const reason = (stderr || error.message).trim().slice(0, 300)
-        return resolve(`Скрипт не выполнен: ${reason}`)
+    execFile(
+      'osascript',
+      ['-e', script],
+      { timeout: 20000, maxBuffer: 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) {
+          const reason = (stderr || error.message).trim().slice(0, 300)
+          return resolve(`Скрипт не выполнен: ${reason}`)
+        }
+        const out = stdout.trim().slice(0, MAX_OUTPUT)
+        resolve(out ? `Выполнено. Результат: ${out}` : 'Выполнено.')
       }
-      const out = stdout.trim().slice(0, MAX_OUTPUT)
-      resolve(out ? `Выполнено. Результат: ${out}` : 'Выполнено.')
-    })
+    )
   })
 }

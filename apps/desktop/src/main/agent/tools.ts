@@ -6,49 +6,96 @@ import type { ToolSpec } from './types'
  */
 export const TOOLS: ToolSpec[] = [
   {
-    name: "desktop_snapshot",
-    description: "Снять список элементов приложения или окна с ссылками (ref). Вызывай перед нажатием или вводом, ссылки работают только в своём снимке.",
-    parameters: { type: 'object', properties: {"app": {"type": "string"}, "window_id": {"type": "string"}}, required: [], additionalProperties: false }
+    name: 'desktop_snapshot',
+    description:
+      'Снять список элементов приложения или окна с ссылками (ref). Вызывай перед нажатием или вводом, ссылки работают только в своём снимке.',
+    parameters: {
+      type: 'object',
+      properties: { app: { type: 'string' }, window_id: { type: 'string' } },
+      required: [],
+      additionalProperties: false
+    }
   },
   {
-    name: "desktop_click",
-    description: "Нажать элемент по ссылке из снимка (кнопка, ссылка, пункт меню).",
-    parameters: { type: 'object', properties: {"ref": {"type": "string"}}, required: ["ref"], additionalProperties: false }
+    name: 'desktop_click',
+    description: 'Нажать элемент по ссылке из снимка (кнопка, ссылка, пункт меню).',
+    parameters: {
+      type: 'object',
+      properties: { ref: { type: 'string' } },
+      required: ['ref'],
+      additionalProperties: false
+    }
   },
   {
-    name: "desktop_scroll",
-    description: "Прокрутить элемент по ссылке из снимка.",
-    parameters: { type: 'object', properties: {"ref": {"type": "string"}, "direction": {"type": "string", "enum": ["up", "down", "left", "right"]}, "amount": {"type": "integer"}}, required: ["ref"], additionalProperties: false }
+    name: 'desktop_scroll',
+    description: 'Прокрутить элемент по ссылке из снимка.',
+    parameters: {
+      type: 'object',
+      properties: {
+        ref: { type: 'string' },
+        direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] },
+        amount: { type: 'integer' }
+      },
+      required: ['ref'],
+      additionalProperties: false
+    }
   },
   {
-    name: "desktop_list_windows",
-    description: "Показать открытые окна (id, приложение, заголовок).",
-    parameters: { type: 'object', properties: {"app": {"type": "string"}}, required: [], additionalProperties: false }
+    name: 'desktop_list_windows',
+    description: 'Показать открытые окна (id, приложение, заголовок).',
+    parameters: {
+      type: 'object',
+      properties: { app: { type: 'string' } },
+      required: [],
+      additionalProperties: false
+    }
   },
   {
-    name: "desktop_focus_window",
-    description: "Вывести окно на передний план по id.",
-    parameters: { type: 'object', properties: {"window_id": {"type": "string"}}, required: ["window_id"], additionalProperties: false }
+    name: 'desktop_focus_window',
+    description: 'Вывести окно на передний план по id.',
+    parameters: {
+      type: 'object',
+      properties: { window_id: { type: 'string' } },
+      required: ['window_id'],
+      additionalProperties: false
+    }
   },
   {
-    name: "desktop_press",
-    description: "Нажать клавишу или комбинацию в окне, например return, escape, tab, space, cmd+a, cmd+c, cmd+v, cmd+n.",
-    parameters: { type: 'object', properties: {"combo": {"type": "string"}, "window_id": {"type": "string"}}, required: ["combo"], additionalProperties: false }
+    name: 'desktop_press',
+    description:
+      'Нажать клавишу или комбинацию в окне, например return, escape, tab, space, cmd+a, cmd+c, cmd+v, cmd+n.',
+    parameters: {
+      type: 'object',
+      properties: { combo: { type: 'string' }, window_id: { type: 'string' } },
+      required: ['combo'],
+      additionalProperties: false
+    }
   },
   {
-    name: "clipboard_get",
-    description: "Прочитать текст из буфера обмена.",
+    name: 'clipboard_get',
+    description: 'Прочитать текст из буфера обмена.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false }
   },
   {
-    name: "clipboard_set",
-    description: "Записать текст в буфер обмена.",
-    parameters: { type: 'object', properties: {"text": {"type": "string"}}, required: ["text"], additionalProperties: false }
+    name: 'clipboard_set',
+    description: 'Записать текст в буфер обмена.',
+    parameters: {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+      additionalProperties: false
+    }
   },
   {
-    name: "web_search",
-    description: "Поиск в интернете: актуальные сведения с источниками. Используй для новостей, цен, фактов, которых может не быть в памяти модели.",
-    parameters: { type: 'object', properties: {"query": {"type": "string"}}, required: ["query"], additionalProperties: false }
+    name: 'web_search',
+    description:
+      'Поиск в интернете: актуальные сведения с источниками. Используй для новостей, цен, фактов, которых может не быть в памяти модели.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+      additionalProperties: false
+    }
   },
   {
     name: 'run_command',
@@ -67,11 +114,17 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'read_file',
     description: 'Прочитать текстовый файл по пути (можно ~/...).',
-    parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false }
+    parameters: {
+      type: 'object',
+      properties: { path: { type: 'string' } },
+      required: ['path'],
+      additionalProperties: false
+    }
   },
   {
     name: 'write_file',
-    description: 'Записать текстовый файл целиком (создаёт или перезаписывает). Используй осторожно: это меняет данные.',
+    description:
+      'Записать текстовый файл целиком (создаёт или перезаписывает). Используй осторожно: это меняет данные.',
     parameters: {
       type: 'object',
       properties: { path: { type: 'string' }, content: { type: 'string' } },
@@ -81,10 +134,15 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'edit_file',
-    description: 'Заменить один фрагмент текста в файле. Фрагмент должен встречаться в файле ровно один раз.',
+    description:
+      'Заменить один фрагмент текста в файле. Фрагмент должен встречаться в файле ровно один раз.',
     parameters: {
       type: 'object',
-      properties: { path: { type: 'string' }, old_text: { type: 'string' }, new_text: { type: 'string' } },
+      properties: {
+        path: { type: 'string' },
+        old_text: { type: 'string' },
+        new_text: { type: 'string' }
+      },
       required: ['path', 'old_text', 'new_text'],
       additionalProperties: false
     }
@@ -92,7 +150,11 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'list_dir',
     description: 'Показать содержимое папки.',
-    parameters: { type: 'object', properties: { path: { type: 'string' } }, additionalProperties: false }
+    parameters: {
+      type: 'object',
+      properties: { path: { type: 'string' } },
+      additionalProperties: false
+    }
   },
   {
     name: 'search_files',
@@ -107,7 +169,12 @@ export const TOOLS: ToolSpec[] = [
   {
     name: 'fetch_url',
     description: 'Загрузить текст веб-страницы по адресу (только чтение).',
-    parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'], additionalProperties: false }
+    parameters: {
+      type: 'object',
+      properties: { url: { type: 'string' } },
+      required: ['url'],
+      additionalProperties: false
+    }
   },
   {
     name: 'run_applescript',
@@ -138,7 +205,8 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'update_task',
-    description: 'Изменить статус задачи по её id: active, waiting, done или postponed. Итог можно записать в summary.',
+    description:
+      'Изменить статус задачи по её id: active, waiting, done или postponed. Итог можно записать в summary.',
     parameters: {
       type: 'object',
       properties: {
@@ -152,12 +220,14 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     name: 'list_tasks',
-    description: 'Показать задачи пользователя со статусами. Используй, когда спрашивают о задачах или отчётах.',
+    description:
+      'Показать задачи пользователя со статусами. Используй, когда спрашивают о задачах или отчётах.',
     parameters: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
     name: 'search_memory',
-    description: 'Найти в задачах и памяти записи по слову или фразе. Используй, когда пользователь спрашивает, что было раньше.',
+    description:
+      'Найти в задачах и памяти записи по слову или фразе. Используй, когда пользователь спрашивает, что было раньше.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string' } },
@@ -258,27 +328,55 @@ export const ACTION_TOOLS = new Set(Object.keys(RISK))
 
 /** Записи в задачи и чтение памяти: без подтверждения (обратимо и видно пользователю). */
 export const AUTO_TOOLS = new Set(['create_task', 'update_task'])
-export const READ_TOOLS = new Set(['list_tasks', 'search_memory', 'read_file', 'list_dir', 'search_files', 'fetch_url', 'desktop_snapshot', 'desktop_list_windows', 'web_search'])
+export const READ_TOOLS = new Set([
+  'list_tasks',
+  'search_memory',
+  'read_file',
+  'list_dir',
+  'search_files',
+  'fetch_url',
+  'desktop_snapshot',
+  'desktop_list_windows',
+  'web_search'
+])
 /** Чтение файлов и веб-страниц: без вопроса на уровнях «безопасные» и «по списку». */
-export const FILE_READ_TOOLS = new Set(['read_file', 'list_dir', 'search_files', 'fetch_url', 'web_search'])
+export const FILE_READ_TOOLS = new Set([
+  'read_file',
+  'list_dir',
+  'search_files',
+  'fetch_url',
+  'web_search'
+])
 
 /** Понятное описание действия для карточки подтверждения. */
-export function describeAction(name: string, args: Record<string, unknown>, targetApp: string | null): string {
+export function describeAction(
+  name: string,
+  args: Record<string, unknown>,
+  targetApp: string | null
+): string {
   if (name === 'open_app') return `Открыть приложение «${String(args.app ?? '')}»`
   if (name === 'remember') return `Запомнить: «${String(args.text ?? '')}»?`
-  if (name === 'desktop_click') return `Нажать элемент ${String(args.ref ?? '')}${targetApp ? ` в «${targetApp}»` : ''}`
-  if (name === 'desktop_press') return `Нажать «${String(args.combo ?? '')}»${targetApp ? ` в «${targetApp}»` : ''}`
-  if (name === 'desktop_focus_window') return `Вывести окно ${String(args.window_id ?? '')} на передний план`
+  if (name === 'desktop_click')
+    return `Нажать элемент ${String(args.ref ?? '')}${targetApp ? ` в «${targetApp}»` : ''}`
+  if (name === 'desktop_press')
+    return `Нажать «${String(args.combo ?? '')}»${targetApp ? ` в «${targetApp}»` : ''}`
+  if (name === 'desktop_focus_window')
+    return `Вывести окно ${String(args.window_id ?? '')} на передний план`
   if (name === 'desktop_scroll') return `Прокрутить элемент ${String(args.ref ?? '')}`
-  if (name === 'clipboard_set') return `Записать в буфер обмена: «${String(args.text ?? '').slice(0, 80)}»`
-  if (name === 'clipboard_get') return 'Прочитать буфер обмена (он может содержать пароли или личное)'
-  if (name === 'web_search') return `Искать в интернете: «${String(args.query ?? '')}» (запрос уйдёт в OpenAI)`
-  if (name === 'run_command') return `Выполнить команду: «${String(args.command ?? '').slice(0, 200)}»`
+  if (name === 'clipboard_set')
+    return `Записать в буфер обмена: «${String(args.text ?? '').slice(0, 80)}»`
+  if (name === 'clipboard_get')
+    return 'Прочитать буфер обмена (он может содержать пароли или личное)'
+  if (name === 'web_search')
+    return `Искать в интернете: «${String(args.query ?? '')}» (запрос уйдёт в OpenAI)`
+  if (name === 'run_command')
+    return `Выполнить команду: «${String(args.command ?? '').slice(0, 200)}»`
   if (name === 'write_file') return `Записать файл «${String(args.path ?? '')}»`
   if (name === 'edit_file') return `Изменить файл «${String(args.path ?? '')}»`
   if (name === 'read_file') return `Прочитать файл «${String(args.path ?? '')}»`
   if (name === 'list_dir') return `Посмотреть папку «${String(args.path ?? '~')}»`
-  if (name === 'search_files') return `Искать «${String(args.pattern ?? '')}» в «${String(args.path ?? '~')}»`
+  if (name === 'search_files')
+    return `Искать «${String(args.pattern ?? '')}» в «${String(args.path ?? '~')}»`
   if (name === 'fetch_url') return `Открыть страницу «${String(args.url ?? '')}»`
   if (name === 'run_applescript') {
     const script = String(args.script ?? '')
@@ -298,5 +396,5 @@ export function describeAction(name: string, args: Record<string, unknown>, targ
 
 /** Имя приложения проверяем до запуска: только буквы, цифры, пробел, точка и дефис. */
 export function isSafeAppName(name: string): boolean {
-  return /^[\p{L}\p{N} .\-]{1,60}$/u.test(name)
+  return /^[\p{L}\p{N} .-]{1,60}$/u.test(name)
 }

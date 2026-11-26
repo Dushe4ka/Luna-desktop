@@ -23,16 +23,18 @@ const PROMPTS: Record<RoleId, string> = {
 
 /** Род слов о себе: «я готова» / «я готов». Пол задаётся в настройках. */
 export function systemPrompt(role: RoleId, persona: 'female' | 'male' = 'female'): string {
-  const gender = persona === 'male'
-    ? 'Ты мужского рода: говори о себе в мужском роде («я готов», «я сделал», «я уверен»).'
-    : 'Ты женского рода: говори о себе в женском роде («я готова», «я сделала», «я уверена»).'
+  const gender =
+    persona === 'male'
+      ? 'Ты мужского рода: говори о себе в мужском роде («я готов», «я сделал», «я уверен»).'
+      : 'Ты женского рода: говори о себе в женском роде («я готова», «я сделала», «я уверена»).'
   return `${PROMPTS[role]}\n${gender}`
 }
 
 /** Простой выбор роли по тексту запроса. Потом заменим на классификатор модели. */
 export function pickRole(text: string): RoleId {
   const t = text.toLowerCase()
-  if (/(код|ошибк|функци|баг|скрипт|typescript|python|компил|тест|файл\.ts|файл\.py)/.test(t)) return 'developer'
+  if (/(код|ошибк|функци|баг|скрипт|typescript|python|компил|тест|файл\.ts|файл\.py)/.test(t))
+    return 'developer'
   if (/(письм|заметк|напомни|задач|календар|срок|встреч)/.test(t)) return 'office'
   if (/(найди|поищи|что такое|кто такой|новости|сравни|источник)/.test(t)) return 'research'
   return 'companion'

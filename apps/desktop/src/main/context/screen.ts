@@ -10,7 +10,13 @@ import { join } from 'node:path'
  */
 
 /** Приложения, которые Луна никогда не читает. Потом настраивается пользователем. */
-export let EXCLUDED_APPS: string[] = ['1Password', 'Bitwarden', 'Keychain Access', 'Связка ключей', 'Электронный ключ']
+export let EXCLUDED_APPS: string[] = [
+  '1Password',
+  'Bitwarden',
+  'Keychain Access',
+  'Связка ключей',
+  'Электронный ключ'
+]
 
 /** Список меняется в настройках (см. settings.ts). */
 export function setExcludedApps(apps: string[]): void {
@@ -37,10 +43,15 @@ export type ScreenRead =
 
 function runAgentDesktop(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('agent-desktop', args, { timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 }, (error, stdout) => {
-      if (error && !stdout) return reject(error)
-      resolve(stdout)
-    })
+    execFile(
+      'agent-desktop',
+      args,
+      { timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 },
+      (error, stdout) => {
+        if (error && !stdout) return reject(error)
+        resolve(stdout)
+      }
+    )
   })
 }
 
@@ -79,7 +90,11 @@ function collectText(node: unknown, out: string[], seen: Set<string>): void {
 /** Читает содержимое окна. Если приложение не отдаёт дерево, возвращаем понятную причину. */
 export async function readFocusedWindow(target: FocusedWindow): Promise<ScreenRead> {
   if (EXCLUDED_APPS.some((name) => target.app.includes(name))) {
-    return { ok: false, app: target.app, reason: 'Это приложение в списке исключений, его не читаю.' }
+    return {
+      ok: false,
+      app: target.app,
+      reason: 'Это приложение в списке исключений, его не читаю.'
+    }
   }
   const raw = await runAgentDesktop([
     'snapshot',
@@ -90,7 +105,11 @@ export async function readFocusedWindow(target: FocusedWindow): Promise<ScreenRe
     '--timeout-ms',
     '5000'
   ])
-  const parsed = JSON.parse(raw) as { ok: boolean; data?: { tree?: unknown; ref_count?: number }; error?: { message: string } }
+  const parsed = JSON.parse(raw) as {
+    ok: boolean
+    data?: { tree?: unknown; ref_count?: number }
+    error?: { message: string }
+  }
   if (!parsed.ok || !parsed.data?.tree) {
     return { ok: false, app: target.app, reason: 'Окно не отдаёт содержимое через accessibility.' }
   }
@@ -118,25 +137,35 @@ export function captureWindow(windowId: string): Promise<string | null> {
   const file = join(tmpdir(), `luna-shot-${randomUUID()}.png`)
   const small = file.replace(/\.png$/, '-small.png')
   return new Promise((resolve) => {
-    execFile('agent-desktop', ['screenshot', file, '--window-id', windowId], { timeout: TIMEOUT_MS }, (error) => {
-      if (error) return resolve(null)
-      execFile('sips', ['-Z', '1400', file, '--out', small], { timeout: TIMEOUT_MS }, (sipsError) => {
-        try {
-          const data = readFileSync(sipsError ? file : small).toString('base64')
-          resolve(`data:image/png;base64,${data}`)
-        } catch {
-          resolve(null)
-        } finally {
-          for (const path of [file, small]) {
+    execFile(
+      'agent-desktop',
+      ['screenshot', file, '--window-id', windowId],
+      { timeout: TIMEOUT_MS },
+      (error) => {
+        if (error) return resolve(null)
+        execFile(
+          'sips',
+          ['-Z', '1400', file, '--out', small],
+          { timeout: TIMEOUT_MS },
+          (sipsError) => {
             try {
-              unlinkSync(path)
+              const data = readFileSync(sipsError ? file : small).toString('base64')
+              resolve(`data:image/png;base64,${data}`)
             } catch {
-              // уже удалён
+              resolve(null)
+            } finally {
+              for (const path of [file, small]) {
+                try {
+                  unlinkSync(path)
+                } catch {
+                  // уже удалён
+                }
+              }
             }
           }
-        }
-      })
-    })
+        )
+      }
+    )
   })
 }
 
@@ -155,7 +184,9 @@ export async function findAppWindow(app: string): Promise<FocusedWindow | null> 
     data: { app_name: string; id: string; title: string; is_focused: boolean; visible: boolean }[]
   }
   if (!parsed.ok) return null
-  const wins = parsed.data.filter((w) => w.visible && w.app_name.toLowerCase() === app.toLowerCase())
+  const wins = parsed.data.filter(
+    (w) => w.visible && w.app_name.toLowerCase() === app.toLowerCase()
+  )
   const win = wins.find((w) => w.is_focused) ?? wins[0]
   return win ? { app: win.app_name, windowId: win.id, title: win.title } : null
 }

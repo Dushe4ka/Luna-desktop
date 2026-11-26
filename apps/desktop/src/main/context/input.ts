@@ -5,7 +5,14 @@ import { execFile, spawn } from 'node:child_process'
  * Вызывается только после подтверждения пользователя (см. agent/execute.ts).
  */
 
-const TEXT_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'textbox', 'text field', 'text area'])
+const TEXT_ROLES = new Set([
+  'textfield',
+  'textarea',
+  'searchfield',
+  'textbox',
+  'text field',
+  'text area'
+])
 const TIMEOUT_MS = 15000
 export const MAX_TEXT_CHARS = 500
 
@@ -64,7 +71,14 @@ export function findEditable(windowId: string): Promise<EditableTarget | null> {
 export function typeIntoRef(ref: string, text: string): Promise<boolean> {
   return new Promise((resolve) => {
     // --headed разрешает запасной способ через фокус: это действие уже подтвердил пользователь.
-    const child = spawn('agent-desktop', ['--headed', 'type', ref, '--stdin', '--timeout-ms', '8000'])
+    const child = spawn('agent-desktop', [
+      '--headed',
+      'type',
+      ref,
+      '--stdin',
+      '--timeout-ms',
+      '8000'
+    ])
     let out = ''
     child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
     child.on('error', () => resolve(false))

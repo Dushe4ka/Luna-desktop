@@ -13,19 +13,29 @@ import {
 import { searxngSearch, wikipediaSearch } from './search'
 
 /** Поиск по настройкам: Википедия (без ключа), свой SearXNG или OpenAI. */
-export function runWebSearch(query: string, search: { provider?: string; searxngURL?: string; model?: string } = {}): Promise<string> {
+export function runWebSearch(
+  query: string,
+  search: { provider?: string; searxngURL?: string; model?: string } = {}
+): Promise<string> {
   if (search.provider === 'searxng') return searxngSearch(query, search.searxngURL ?? '')
   if (search.provider === 'openai') return webSearchTool(query, search.model || 'gpt-4.1-mini')
   return wikipediaSearch(query)
 }
 
 /** Разбор аргументов инструментов интерфейса и вызов нужной функции. */
-export function desktopDispatch(name: string, args: Record<string, unknown>, ctx: ActionContext): Promise<string> {
+export function desktopDispatch(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ActionContext
+): Promise<string> {
   const str = (k: string): string => String(args[k] ?? '').trim()
   const windowId = str('window_id') || ctx.foreground?.windowId || undefined
   switch (name) {
     case 'desktop_snapshot':
-      return snapshotTool(str('app') || undefined, windowId || (str('app') ? undefined : ctx.foreground?.windowId))
+      return snapshotTool(
+        str('app') || undefined,
+        windowId || (str('app') ? undefined : ctx.foreground?.windowId)
+      )
     case 'desktop_click':
       return clickTool(str('ref'))
     case 'desktop_scroll':

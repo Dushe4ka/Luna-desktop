@@ -27,7 +27,8 @@ export function readFileTool(path: string): string {
   if (!existsSync(full)) return `Файл не найден: ${path}`
   const st = statSync(full)
   if (st.isDirectory()) return `Это папка, а не файл: ${path}`
-  if (st.size > MAX_FILE) return `Файл слишком большой (${Math.round(st.size / 1024)} КБ). Откройте часть через команду head.`
+  if (st.size > MAX_FILE)
+    return `Файл слишком большой (${Math.round(st.size / 1024)} КБ). Откройте часть через команду head.`
   return asData(`Содержимое ${path}`, readFileSync(full, 'utf8'))
 }
 
@@ -46,7 +47,11 @@ export function editFileTool(path: string, oldText: string, newText: string): st
   const text = readFileSync(full, 'utf8')
   const count = oldText ? text.split(oldText).length - 1 : 0
   if (count !== 1) return `Фрагмент найден ${count} раз(а). Нужен ровно один, уточните текст.`
-  writeFileSync(full, text.replace(oldText, () => newText), 'utf8')
+  writeFileSync(
+    full,
+    text.replace(oldText, () => newText),
+    'utf8'
+  )
   return `Файл изменён: ${path}.`
 }
 
@@ -87,7 +92,10 @@ export function killRunningCommands(): number {
 }
 
 /** Командная строка. Команда идёт через zsh; вызывается только после решения пользователя. */
-export function runCommandTool(command: string, cwd: string | undefined): Promise<{ text: string; code: number | null }> {
+export function runCommandTool(
+  command: string,
+  cwd: string | undefined
+): Promise<{ text: string; code: number | null }> {
   const dir = cwd ? expandPath(cwd) : process.env.HOME || '/'
   return new Promise((resolve) => {
     const child = spawn('/bin/zsh', ['-lc', command], { cwd: dir, env: process.env })
@@ -121,8 +129,12 @@ export async function fetchUrlTool(url: string): Promise<string> {
   try {
     const res = await fetch(parsed, { redirect: 'follow', signal: AbortSignal.timeout(15000) })
     const type = res.headers.get('content-type') ?? ''
-    if (!type.startsWith('text/') && !type.includes('json')) return `Страница не текстовая (${type || 'нет типа'}).`
-    const body = (await res.text()).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    if (!type.startsWith('text/') && !type.includes('json'))
+      return `Страница не текстовая (${type || 'нет типа'}).`
+    const body = (await res.text())
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
     return asData(`Страница ${parsed.host}`, body)
   } catch (error) {
     return `Не удалось загрузить страницу: ${error instanceof Error ? error.message : String(error)}`

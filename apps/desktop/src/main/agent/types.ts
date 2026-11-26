@@ -39,7 +39,11 @@ export interface ModelProvider {
   /** Текст ответа по частям, без инструментов. */
   stream(messages: ChatMessage[], signal?: AbortSignal): AsyncGenerator<string>
   /** Текст и вызовы инструментов. */
-  streamWithTools(messages: ChatMessage[], tools: ToolSpec[], signal?: AbortSignal): AsyncGenerator<ModelEvent>
+  streamWithTools(
+    messages: ChatMessage[],
+    tools: ToolSpec[],
+    signal?: AbortSignal
+  ): AsyncGenerator<ModelEvent>
 }
 
 /** Роли из спеки §3.4. В фазе 2 у каждой только свой системный промпт. */

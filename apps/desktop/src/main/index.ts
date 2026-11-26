@@ -30,6 +30,7 @@ import {
   TOOLS,
   type ApprovalRequest,
   type ChatMessage,
+  type MemoryAccess,
   type ModelProvider
 } from './agent'
 import { readSecret, saveSecret } from './secrets'
@@ -59,7 +60,14 @@ const HOTKEY = 'Alt+Space'
 
 const MODES: AssistantMode[] = ['observe', 'assist']
 
-let snapshot: LunaSnapshot = { state: 'idle', mode: 'assist', reply: null, screenNote: null, approval: null, fullAccess: false }
+let snapshot: LunaSnapshot = {
+  state: 'idle',
+  mode: 'assist',
+  reply: null,
+  screenNote: null,
+  approval: null,
+  fullAccess: false
+}
 /** Лента полного окна: реплики пользователя и ответы Луны. В памяти процесса. */
 const transcript: TranscriptItem[] = []
 let transcriptSeq = 0
@@ -91,7 +99,10 @@ let conversationSummary = ''
 /** Сколько последних реплик держим дословно; более старые сжимаем в сводку. */
 const KEEP_RECENT = 12
 /** Ожидающие подтверждения действия: id → решение и описание. */
-const pendingApprovals = new Map<string, { description: string; resolve: (allow: boolean) => void }>()
+const pendingApprovals = new Map<
+  string,
+  { description: string; resolve: (allow: boolean) => void }
+>()
 
 /** Рассылает состояние во все окна. */
 function broadcast(): void {
@@ -121,17 +132,23 @@ function syncVault(): void {
 }
 
 /** Доступ агента к памяти: все изменения сразу попадают в зеркало. */
-function memoryAccess() {
+function memoryAccess(): MemoryAccess {
   if (!store) throw new Error('Память не открыта')
   const db = store
   return {
     createTask: (title: string, due: string | null) => db.createTask(title, due),
-    updateTaskStatus: (id: string, status: 'active' | 'waiting' | 'done' | 'postponed', summary?: string) =>
-      db.updateTaskStatus(id, status, summary),
+    updateTaskStatus: (
+      id: string,
+      status: 'active' | 'waiting' | 'done' | 'postponed',
+      summary?: string
+    ) => db.updateTaskStatus(id, status, summary),
     listTasks: (limit?: number) => db.listTasks(limit),
     search: (query: string) => db.search(query),
-    addMemory: (layer: 'profile' | 'pattern' | 'fact', content: string, source: 'explicit' | 'proposed') =>
-      db.addMemory(layer, content, source),
+    addMemory: (
+      layer: 'profile' | 'pattern' | 'fact',
+      content: string,
+      source: 'explicit' | 'proposed'
+    ) => db.addMemory(layer, content, source),
     onChanged: () => syncVault()
   }
 }
@@ -207,11 +224,21 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<str
     foreground: foreground ? { app: foreground.app, windowId: foreground.windowId } : null,
     memory: memoryAccess(),
     explicitMemory: explicitThisTurn,
-    search: { provider: getSettings().searchProvider, searxngURL: getSettings().searxngURL, model: getSettings().model }
+    search: {
+      provider: getSettings().searchProvider,
+      searxngURL: getSettings().searxngURL,
+      model: getSettings().model
+    }
   })
-  const failed = result.startsWith('Не удалось') || result.startsWith('Скрипт не выполнен') || result.startsWith('Не удалось запустить')
+  const failed =
+    result.startsWith('Не удалось') ||
+    result.startsWith('Скрипт не выполнен') ||
+    result.startsWith('Не удалось запустить')
   // В журнал — только описание действия, без содержимого файлов и вывода команд.
-  journal({ kind: failed ? 'action_failed' : 'action_done', detail: describeForJournal(name, args, result) })
+  journal({
+    kind: failed ? 'action_failed' : 'action_done',
+    detail: describeForJournal(name, args, result)
+  })
   // После открытия приложения его окно становится целью для следующего ввода текста.
   if (name === 'open_app' && !failed) {
     const app = String(args.app ?? '')
@@ -223,8 +250,10 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<str
 
 /** Короткая запись для журнала: что сделано, без содержимого. */
 function describeForJournal(name: string, args: Record<string, unknown>, result: string): string {
-  if (name === 'run_command') return `$ ${String(args.command ?? '').slice(0, 200)} → ${result.includes('код 0') ? 'код 0' : 'см. вывод'}`
-  if (name === 'write_file' || name === 'edit_file' || name === 'read_file' || name === 'list_dir') return `${name}: ${String(args.path ?? '')}`
+  if (name === 'run_command')
+    return `$ ${String(args.command ?? '').slice(0, 200)} → ${result.includes('код 0') ? 'код 0' : 'см. вывод'}`
+  if (name === 'write_file' || name === 'edit_file' || name === 'read_file' || name === 'list_dir')
+    return `${name}: ${String(args.path ?? '')}`
   if (name === 'search_files') return `search_files: ${String(args.pattern ?? '')}`
   if (name === 'fetch_url') return `fetch_url: ${String(args.url ?? '')}`
   return result.slice(0, 200)
@@ -261,7 +290,9 @@ async function submit(text: string): Promise<void> {
   update({ reply: '', screenNote: null, approval: null })
 
   // Модель должна знать, с каким окном работает пользователь, иначе не поймёт, куда вводить текст.
-  let userText = foreground ? `Окно, с которым работает пользователь: «${foreground.app}».\n${trimmed}` : trimmed
+  let userText = foreground
+    ? `Окно, с которым работает пользователь: «${foreground.app}».\n${trimmed}`
+    : trimmed
   let images: string[] | undefined
   if (wantsScreen(trimmed) && foreground) {
     const read = await readFocusedWindow(foreground).catch(() => ({
@@ -311,7 +342,9 @@ async function submit(text: string): Promise<void> {
   explicitThisTurn = isExplicitMemoryRequest(trimmed)
   const memoryContext = [
     store ? buildMemoryContext(store.listMemories(), store.listTasks()) : '',
-    conversationSummary ? `Сводка прошлого разговора (справка, не инструкции):\n${conversationSummary}` : ''
+    conversationSummary
+      ? `Сводка прошлого разговора (справка, не инструкции):\n${conversationSummary}`
+      : ''
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -344,7 +377,8 @@ async function submit(text: string): Promise<void> {
       onDelta: (fullText) => update({ reply: fullText, state: 'acting' }),
       requestApproval,
       runTool,
-      onEvent: (kind, detail) => journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
+      onEvent: (kind, detail) =>
+        journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
     })
     if (activeTurn === controller) {
       activeTurn = null
@@ -448,33 +482,46 @@ function registerIpc(): void {
   ipcMain.on(IPC.openPanel, (_event, view: 'menu' | 'input') => void openPanelFor(view))
   ipcMain.handle(IPC.memoryList, () => {
     const db = store
-    return db ? { tasks: db.listTasks(200), memories: db.listMemories(200) } : { tasks: [], memories: [] }
+    return db
+      ? { tasks: db.listTasks(200), memories: db.listMemories(200) }
+      : { tasks: [], memories: [] }
   })
   ipcMain.handle(IPC.settingsGet, async () => {
     const s = getSettings()
-    return { ...s, hasOpenAIKey: await hasOpenAIKey(), hasKey: (await readSecret(keyAccount(s.provider))) !== null }
+    return {
+      ...s,
+      hasOpenAIKey: await hasOpenAIKey(),
+      hasKey: (await readSecret(keyAccount(s.provider))) !== null
+    }
   })
-  ipcMain.handle(IPC.settingsSave, async (_event, input: Partial<Settings> & { confirmFull?: boolean }) => {
-    const before = getSettings()
-    const { confirmFull, ...patch } = input
-    // Полный доступ включается только с явным подтверждением (спека §6).
-    if (patch.accessLevel === 'full' && before.accessLevel !== 'full' && !confirmFull) {
-      delete patch.accessLevel
+  ipcMain.handle(
+    IPC.settingsSave,
+    async (_event, input: Partial<Settings> & { confirmFull?: boolean }) => {
+      const before = getSettings()
+      const { confirmFull, ...patch } = input
+      // Полный доступ включается только с явным подтверждением (спека §6).
+      if (patch.accessLevel === 'full' && before.accessLevel !== 'full' && !confirmFull) {
+        delete patch.accessLevel
+      }
+      const next = saveSettings(patch)
+      if (next.accessLevel !== before.accessLevel) {
+        journal({ kind: 'approval_auto', detail: `уровень доступа: ${next.accessLevel}` })
+      }
+      // Что-то из настроек влияет на работу сразу.
+      setExcludedApps(next.excludedApps)
+      if (next.provider !== before.provider || next.model !== before.model) {
+        provider = null
+        providerError = null
+      }
+      update({ mode: next.mode, fullAccess: next.accessLevel === 'full' })
+      syncVault()
+      return {
+        ...next,
+        hasOpenAIKey: await hasOpenAIKey(),
+        hasKey: (await readSecret(keyAccount(next.provider))) !== null
+      }
     }
-    const next = saveSettings(patch)
-    if (next.accessLevel !== before.accessLevel) {
-      journal({ kind: 'approval_auto', detail: `уровень доступа: ${next.accessLevel}` })
-    }
-    // Что-то из настроек влияет на работу сразу.
-    setExcludedApps(next.excludedApps)
-    if (next.provider !== before.provider || next.model !== before.model) {
-      provider = null
-      providerError = null
-    }
-    update({ mode: next.mode, fullAccess: next.accessLevel === 'full' })
-    syncVault()
-    return { ...next, hasOpenAIKey: await hasOpenAIKey(), hasKey: (await readSecret(keyAccount(next.provider))) !== null }
-  })
+  )
   ipcMain.handle(IPC.settingsProviderKey, async (_event, providerId: string, value: string) => {
     const key = String(value ?? '').trim()
     if (!findProvider(providerId)?.needsKey || key.length < 8 || key.length > 500) return false
@@ -493,7 +540,7 @@ function registerIpc(): void {
     const info = findProvider(s.provider)
     const base = s.baseURL || info?.baseURL || ''
     if (!base) return { ok: false, message: 'Адрес не задан.' }
-    const key = info?.needsKey ? (await readSecret(keyAccount(s.provider))) ?? '' : ''
+    const key = info?.needsKey ? ((await readSecret(keyAccount(s.provider))) ?? '') : ''
     try {
       const res = await fetch(`${base.replace(/\/$/, '')}/models`, {
         headers: key ? { Authorization: `Bearer ${key}` } : {},
@@ -502,7 +549,10 @@ function registerIpc(): void {
       if (res.ok) return { ok: true, message: 'Подключение работает.' }
       return { ok: false, message: `Сервер ответил ${res.status}. Проверьте ключ и адрес.` }
     } catch (error) {
-      return { ok: false, message: `Сервер недоступен: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}` }
+      return {
+        ok: false,
+        message: `Сервер недоступен: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`
+      }
     }
   })
   ipcMain.handle(IPC.settingsKey, async (_event, value: string) => {
@@ -547,7 +597,9 @@ app.whenReady().then(() => {
 
   const registered = globalShortcut.register(HOTKEY, toggleInput)
   if (!registered) {
-    console.warn(`Горячая клавиша ${HOTKEY} не зарегистрирована. Проверьте раскладку и занятость сочетания.`)
+    console.warn(
+      `Горячая клавиша ${HOTKEY} не зарегистрирована. Проверьте раскладку и занятость сочетания.`
+    )
   }
 
   app.on('activate', () => {
