@@ -1,4 +1,4 @@
-import { asData } from './system-tools'
+import { asData } from './tools/files'
 
 /**
  * Веб-поиск без обязательного ключа.
