@@ -12,8 +12,18 @@ import type { ParseResult, ToolDefinition, ToolResult } from './types'
 
 const TIMEOUT_MS = 20000
 const ALLOWED_KEYS = ['return', 'escape', 'tab']
-/** Закрытие приложений и окон (cmd+q, cmd+w) не разрешаем. */
-const BLOCKED_COMBOS = /(cmd|command)\+(shift\+)?(q|w)\b|ctrl\+alt\+delete|cmd\+opt\+esc/i
+/**
+ * Закрытие приложений и окон (cmd+q, cmd+w) не разрешаем. Проверяем нормализованную
+ * комбинацию: модификаторы по алфавиту, клавиша последней (см. normalizeCombo).
+ */
+const BLOCKED_COMBOS =
+  /^(.*\+)?cmd\+(.*\+)?(q|w)$|^alt\+ctrl\+(delete|del)$|^alt\+cmd\+(esc|escape)$/
+const KEY_ALIASES: Record<string, string> = {
+  command: 'cmd',
+  option: 'alt',
+  opt: 'alt',
+  control: 'ctrl'
+}
 const SAFE_APP_NAME = /^[\p{L}\p{N} .-]{1,60}$/u
 const MAX_SCRIPT_CHARS = 4000
 const MAX_SCRIPT_OUTPUT = 1000
@@ -102,6 +112,17 @@ function checkText(text: string): string | null {
   if (!text.trim()) return 'Текст пустой.'
   if (text.length > MAX_TEXT_CHARS) return `Текст длиннее ${MAX_TEXT_CHARS} символов.`
   return null
+}
+
+/** Комбинация в едином виде: нижний регистр, без пробелов, синонимы, модификаторы по алфавиту. */
+export function normalizeCombo(combo: string): string {
+  const parts = combo
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .split('+')
+    .map((p) => KEY_ALIASES[p] ?? p)
+  const key = parts.pop() ?? ''
+  return [...[...new Set(parts)].sort(), key].join('+')
 }
 
 function preview(text: string, limit: number): string {
@@ -245,7 +266,8 @@ const desktopType: ToolDefinition = {
     const error = checkText(rawText(raw, 'text'))
     return error ? invalid(error) : parsed(raw)
   },
-  describe: (args) => `Ввести текст по ссылке ${str(args, 'ref')}`,
+  describe: (args, targetApp) =>
+    `Ввести текст «${preview(rawText(args, 'text'), 80)}» в элемент ${str(args, 'ref')}${targetApp ? ` в «${targetApp}»` : ''}`,
   run: async (args) => {
     const ref = str(args, 'ref')
     const journal = `desktop_type: ${ref}`
@@ -318,7 +340,7 @@ const desktopPress: ToolDefinition = {
   parse: (raw) => {
     const combo = str(raw, 'combo')
     if (!combo) return invalid('Не указана клавиша.')
-    if (BLOCKED_COMBOS.test(combo))
+    if (BLOCKED_COMBOS.test(normalizeCombo(combo)))
       return invalid('Эту комбинацию не выполняю: она может закрыть приложение.')
     return parsed(raw)
   },
