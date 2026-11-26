@@ -290,9 +290,18 @@ async function submit(text: string): Promise<void> {
       journal({ kind: 'read', detail: read.app, chars: read.text.length })
     } else if (foreground && !isExcludedApp(foreground.app)) {
       // Текст не отдан: снимок окна уходит в облачную модель, поэтому сначала спрашиваем.
-      const level = getSettings().accessLevel
+      const settings = getSettings()
       const allowed =
-        level === 'full' ||
+        autoApprove({
+          level: settings.accessLevel,
+          allowlist: settings.allowlist,
+          toolName: 'read_screenshot',
+          risk: 'screenshot',
+          args: {},
+          targetApp: foreground.app,
+          explicitMemory: false,
+          dangerous: false
+        }) ||
         (await requestApproval({
           id: randomUUID(),
           name: 'read_screenshot',
@@ -349,6 +358,7 @@ async function submit(text: string): Promise<void> {
           level: s.accessLevel,
           allowlist: s.allowlist,
           toolName: name,
+          risk: findTool(name)?.risk ?? 'act',
           args,
           targetApp: foreground?.app ?? null,
           explicitMemory: explicitThisTurn,
