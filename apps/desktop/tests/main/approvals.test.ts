@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { ApprovalQueue } from '../../src/main/approvals'
+
+describe('ApprovalQueue', () => {
+  it('решение разрешает ожидание и снимает карточку', async () => {
+    const shown: (string | null)[] = []
+    const q = new ApprovalQueue((c) => shown.push(c?.id ?? null))
+    const wait = q.request('a', 'Открыть Калькулятор')
+    expect(q.current()?.id).toBe('a')
+    expect(q.decide('a', true)).toBe(true)
+    await expect(wait).resolves.toBe(true)
+    expect(shown).toEqual(['a', null])
+  })
+  it('cancelAll отклоняет всё ожидающее, повторное решение игнорируется', async () => {
+    const q = new ApprovalQueue(() => undefined)
+    const a = q.request('a', 'x')
+    const b = q.request('b', 'y')
+    expect(q.cancelAll()).toBe(2)
+    await expect(a).resolves.toBe(false)
+    await expect(b).resolves.toBe(false)
+    expect(q.decide('a', true)).toBe(false)
+    expect(q.current()).toBeNull()
+  })
+  it('после отмены показывается следующая карточка, если она есть', async () => {
+    const q = new ApprovalQueue(() => undefined)
+    void q.request('a', 'x')
+    void q.request('b', 'y')
+    q.decide('a', false)
+    expect(q.current()?.id).toBe('b')
+  })
+})

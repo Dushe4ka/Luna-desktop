@@ -108,6 +108,8 @@ export async function runTurn(o: TurnOptions): Promise<string> {
     for (const call of calls) {
       const content = await handleCall(call, o)
       messages.push({ role: 'tool', content, toolCallId: call.id })
+      // «Стоп» на последнем шаге не должен кончаться «шаги исчерпаны» и попадать в историю.
+      o.signal?.throwIfAborted()
     }
   }
   if (!finished) {

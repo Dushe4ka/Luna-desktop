@@ -110,6 +110,31 @@ describe('runTurn', () => {
     )
   })
 
+  it('«Стоп» во время подтверждения на последнем шаге: ход отклоняется, история не меняется', async () => {
+    const p = scripted([
+      [{ type: 'tool_call', call: { id: 'a', name: 'list_tasks', arguments: '{}' } }]
+    ])
+    const controller = new AbortController()
+    const history: ChatMessage[] = []
+    let asked = 0
+    await expect(
+      runTurn(
+        options(p, history, {
+          tools: [{ name: 'list_tasks', description: '', parameters: {} }],
+          canAutoApprove: () => false,
+          signal: controller.signal,
+          requestApproval: async () => {
+            // Подтверждение просят на каждом шаге; «Стоп» приходит на последнем.
+            if (++asked === MAX_STEPS) controller.abort()
+            return false
+          }
+        })
+      )
+    ).rejects.toThrow()
+    expect(asked).toBe(MAX_STEPS)
+    expect(history).toEqual([])
+  })
+
   it('текст об исчерпании шагов в мужском роде для persona male', async () => {
     const p = scripted([
       [{ type: 'tool_call', call: { id: 'a', name: 'list_tasks', arguments: '{}' } }]

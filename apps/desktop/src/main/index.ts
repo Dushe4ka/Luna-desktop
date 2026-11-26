@@ -50,6 +50,7 @@ import {
   type FocusedWindow
 } from './context/screen'
 import { journal } from './journal'
+import { ApprovalQueue } from './approvals'
 import { assessRisk } from './agent/risk'
 import { MemoryStore } from './memory/store'
 import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
@@ -97,11 +98,13 @@ function vaultDir(): string {
 let explicitThisTurn = false
 /** Сводка старой части диалога (задача 4.8). */
 let conversationSummary = ''
-/** Ожидающие подтверждения действия: id → решение и описание. */
-const pendingApprovals = new Map<
-  string,
-  { description: string; resolve: (allow: boolean) => void }
->()
+/** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
+const approvals = new ApprovalQueue((current) =>
+  update({
+    approval: current,
+    state: current ? 'approval' : snapshot.state === 'approval' ? 'thinking' : snapshot.state
+  })
+)
 
 /** Рассылает состояние во все окна. */
 function broadcast(): void {
@@ -194,19 +197,13 @@ function friendlyError(error: unknown): string {
 /** Ждём решения пользователя по действию. Без решения действие не выполняется. */
 function requestApproval(request: ApprovalRequest): Promise<boolean> {
   journal({ kind: 'approval_requested', detail: request.description })
-  return new Promise((resolve) => {
-    pendingApprovals.set(request.id, { description: request.description, resolve })
-    update({ state: 'approval', approval: { id: request.id, description: request.description } })
-  })
+  return approvals.request(request.id, request.description)
 }
 
 function decideApproval(id: string, allow: boolean): void {
-  const pending = pendingApprovals.get(id)
-  if (!pending) return
-  pendingApprovals.delete(id)
-  journal({ kind: allow ? 'approval_granted' : 'approval_denied', detail: pending.description })
-  update({ approval: null, state: allow ? 'acting' : 'thinking' })
-  pending.resolve(allow)
+  const description = approvals.current()?.id === id ? approvals.current()?.description : undefined
+  if (!approvals.decide(id, allow)) return
+  journal({ kind: allow ? 'approval_granted' : 'approval_denied', detail: description })
 }
 
 /** Контекст инструментов на один ход. Окно-цель в нём обновляется после open_app (onToolResult). */
@@ -261,6 +258,7 @@ async function submit(text: string): Promise<void> {
   if (!trimmed) return
 
   activeTurn?.abort()
+  approvals.cancelAll()
   const controller = new AbortController()
   activeTurn = controller
 
@@ -370,7 +368,7 @@ async function submit(text: string): Promise<void> {
           toolName: name,
           risk: findTool(name)?.risk ?? 'act',
           args,
-          targetApp: foreground?.app ?? null,
+          targetApp: ctx.foreground?.app ?? null,
           explicitMemory: explicitThisTurn,
           dangerous: assessRisk(name, args).dangerous
         })
@@ -413,14 +411,11 @@ async function compressIfLong(current: ModelProvider): Promise<void> {
 
 /** Останавливает ответ и отменяет все ожидающие подтверждения. */
 function stopTurn(): void {
-  if (!activeTurn && pendingApprovals.size === 0) return
+  if (!activeTurn && !approvals.current()) return
   killRunningCommands()
   activeTurn?.abort()
   activeTurn = null
-  for (const [id, pending] of pendingApprovals) {
-    pendingApprovals.delete(id)
-    pending.resolve(false)
-  }
+  approvals.cancelAll()
   journal({ kind: 'stop' })
   update({ state: 'idle', approval: null })
 }
