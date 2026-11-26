@@ -5,8 +5,6 @@ import { asData } from './system-tools'
  * wikipedia — открытый API Википедии (бесплатно, без ключа, для фактов и определений).
  * searxng — свой экземпляр SearXNG (открытый метапоиск, AGPL-3.0; пользователь разворачивает сам).
  */
-export type SearchProviderId = 'wikipedia' | 'searxng'
-
 const TIMEOUT_MS = 15000
 
 function stripTags(html: string): string {

@@ -1,0 +1,27 @@
+// Общие перечисления для главного процесса, моста и интерфейса. Единственный источник значений.
+
+export const ACCESS_LEVELS = ['ask', 'safe', 'allowlist', 'full'] as const
+export type AccessLevel = (typeof ACCESS_LEVELS)[number]
+
+export const ASSISTANT_MODES = ['observe', 'assist'] as const
+export type AssistantMode = (typeof ASSISTANT_MODES)[number]
+
+export const TASK_STATUSES = ['active', 'waiting', 'done', 'postponed'] as const
+export type TaskStatus = (typeof TASK_STATUSES)[number]
+
+export const MEMORY_LAYERS = ['profile', 'pattern', 'fact'] as const
+export type MemoryLayer = (typeof MEMORY_LAYERS)[number]
+
+export const MEMORY_SOURCES = ['explicit', 'proposed'] as const
+export type MemorySource = (typeof MEMORY_SOURCES)[number]
+
+export const PERSONAS = ['female', 'male'] as const
+export type Persona = (typeof PERSONAS)[number]
+
+export const SEARCH_PROVIDERS = ['wikipedia', 'searxng', 'openai'] as const
+export type SearchProviderId = (typeof SEARCH_PROVIDERS)[number]
+
+/** Проверка, что значение входит в список. Подходит для данных из IPC, файлов и ответов модели. */
+export function isOneOf<T extends readonly string[]>(list: T, value: unknown): value is T[number] {
+  return typeof value === 'string' && (list as readonly string[]).includes(value)
+}

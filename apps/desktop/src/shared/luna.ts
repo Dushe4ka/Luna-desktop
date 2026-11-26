@@ -1,6 +1,15 @@
 // Общие типы и имена каналов IPC между главным процессом, мостом (preload) и интерфейсом.
 // Не содержит ни одного секрета и не зависит от Electron.
 
+import type {
+  AccessLevel,
+  AssistantMode,
+  MemoryLayer,
+  MemorySource,
+  Persona,
+  TaskStatus
+} from './types'
+
 /** Состояние значка Луны. */
 export type OrbState =
   'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
@@ -25,17 +34,14 @@ export interface SettingsData {
   searxngURL: string
   vaultDir: string
   excludedApps: string[]
-  mode: 'observe' | 'assist'
-  accessLevel: 'ask' | 'safe' | 'allowlist' | 'full'
-  persona: 'female' | 'male'
+  mode: AssistantMode
+  accessLevel: AccessLevel
+  persona: Persona
   allowlist: string[]
   hasOpenAIKey: boolean
   /** Ключ сохранён для выбранного провайдера. */
   hasKey: boolean
 }
-
-/** Режимы доступа из спеки (§6). В фазе 1 это только переключатель отображения. */
-export type AssistantMode = 'observe' | 'assist'
 
 /** Действия из стеклянного меню. */
 export type MenuActionId =
@@ -45,7 +51,7 @@ export type MenuActionId =
 export interface TaskItem {
   id: string
   title: string
-  status: 'active' | 'waiting' | 'done' | 'postponed'
+  status: TaskStatus
   due: string | null
   summary: string
   updatedAt: string
@@ -53,9 +59,9 @@ export interface TaskItem {
 
 export interface MemoryItem {
   id: number
-  layer: 'profile' | 'pattern' | 'fact'
+  layer: MemoryLayer
   content: string
-  source: 'explicit' | 'proposed'
+  source: MemorySource
   createdAt: string
 }
 

@@ -1,3 +1,4 @@
+import type { AccessLevel } from '../../shared/types'
 import { RISK } from './tools'
 
 /**
@@ -9,10 +10,6 @@ import { RISK } from './tools'
  *  - «По списку»: без вопросов только то, что в списке.
  *  - «Спрашивать всегда»: всё спрашивает.
  */
-export type AccessLevel = 'ask' | 'safe' | 'allowlist' | 'full'
-
-export const ACCESS_LEVELS: AccessLevel[] = ['ask', 'safe', 'allowlist', 'full']
-
 export interface AccessInput {
   level: AccessLevel
   /** Записи вида "open_app:Calculator" или "run_command:git status". */

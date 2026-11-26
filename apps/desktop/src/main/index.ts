@@ -13,7 +13,6 @@ import {
 } from './windows'
 import {
   IPC,
-  type AssistantMode,
   type LunaSnapshot,
   type TranscriptItem,
   type MenuActionId,
@@ -52,13 +51,12 @@ import { MemoryStore } from './memory/store'
 import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
 import { writeVault } from './memory/vault'
 import { join } from 'node:path'
+import { ASSISTANT_MODES } from '../shared/types'
 import { getSettings, hasOpenAIKey, loadSettings, saveSettings, type Settings } from './settings'
 import { READ_TOOLS } from './agent'
 
 /** Горячая клавиша открытия ввода. В Electron это Option+Space на macOS. */
 const HOTKEY = 'Alt+Space'
-
-const MODES: AssistantMode[] = ['observe', 'assist']
 
 let snapshot: LunaSnapshot = {
   state: 'idle',
@@ -444,7 +442,8 @@ function runAction(id: MenuActionId): void {
       listenTimer = setTimeout(() => setState('idle'), 2500)
       return
     case 'mode': {
-      const next = MODES[(MODES.indexOf(snapshot.mode) + 1) % MODES.length]
+      const next =
+        ASSISTANT_MODES[(ASSISTANT_MODES.indexOf(snapshot.mode) + 1) % ASSISTANT_MODES.length]
       saveSettings({ mode: next })
       update({ mode: next })
       return

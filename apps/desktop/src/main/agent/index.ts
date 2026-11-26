@@ -15,9 +15,9 @@ export {
   isSafeAppName
 } from './tools'
 export { executeAction } from './execute'
-export { autoApprove, allowKey, ACCESS_LEVELS } from './access'
+export { autoApprove, allowKey } from './access'
 export { assessRisk, classifyCommand } from './risk'
-export type { AccessLevel, AccessInput } from './access'
+export type { AccessInput } from './access'
 export type { MemoryAccess, ActionContext } from './execute'
 export type {
   ChatMessage,
