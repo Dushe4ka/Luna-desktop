@@ -17,7 +17,7 @@ import {
 
 /**
  * Настройки Луны (файл settings.json в папке данных приложения).
- * Ключи провайдеров сюда не пишем: они лежат в Keychain.
+ * Ключи провайдеров сюда не пишем: они лежат в зашифрованном файле safeStorage.
  */
 export interface Settings {
   provider: string

@@ -70,11 +70,15 @@ export async function migrateAccounts(
 ): Promise<number> {
   let moved = 0
   for (const account of accounts) {
-    if (store.has(account)) continue
-    const value = await readLegacy(account)
-    if (value && store.set(account, value) && store.get(account) === value) {
-      await deleteLegacy(account)
-      moved++
+    try {
+      if (store.has(account)) continue
+      const value = await readLegacy(account)
+      if (value && store.set(account, value) && store.get(account) === value) {
+        await deleteLegacy(account)
+        moved++
+      }
+    } catch {
+      // Ошибку не логируем (в ней может оказаться значение); аккаунт пропускаем, старая запись остаётся.
     }
   }
   return moved

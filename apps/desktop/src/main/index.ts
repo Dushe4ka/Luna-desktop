@@ -121,7 +121,7 @@ function setState(state: OrbState): void {
   update({ state })
 }
 
-/** Провайдер создаём один раз. Ключ OpenAI: переменная окружения, иначе Keychain. */
+/** Провайдер создаём один раз. Ключ OpenAI: переменная окружения, иначе зашифрованное хранилище safeStorage. */
 /** Обновляет Obsidian-зеркало. Если папки нет или недоступна — пишем предупреждение, память всё равно работает. */
 function syncVault(): void {
   if (!store) return
@@ -150,7 +150,7 @@ function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   if (/abort/i.test(message)) return ''
   if (/401|invalid_api_key|incorrect api key/i.test(message)) {
-    return 'Ключ провайдера не принят. Проверьте ключ в Keychain.'
+    return 'Ключ провайдера не принят. Проверьте ключ в настройках.'
   }
   if (/ECONNREFUSED|fetch failed|connect/i.test(message)) {
     return 'Не удалось подключиться к модели. Для локальной модели проверьте, что Ollama запущен.'
@@ -532,7 +532,11 @@ app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  await migrateLegacySecrets(PROVIDERS.filter((p) => p.needsKey).map((p) => keyAccount(p.id)))
+  try {
+    await migrateLegacySecrets(PROVIDERS.filter((p) => p.needsKey).map((p) => keyAccount(p.id)))
+  } catch {
+    // Запуск не блокируем; текст ошибки не логируем, чтобы не вывести ключ.
+  }
 
   const s = loadSettings()
   setExcludedApps(s.excludedApps)
