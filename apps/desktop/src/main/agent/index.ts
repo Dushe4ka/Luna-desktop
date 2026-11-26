@@ -1,7 +1,7 @@
 export { readProviderConfig, createProvider } from './providers'
 export type { ProviderConfig } from './providers'
 export { pickRole, systemPrompt } from './roles'
-export { runTurn } from './turn'
+export { HISTORY_LIMIT, MAX_STEPS, runTurn } from './turn'
 export { summarizeHistory } from './summary'
 export type { ApprovalRequest, TurnOptions } from './turn'
 export { ALL_TOOLS, READ_ONLY, findTool, toolSpecs } from './tools/registry'

@@ -1,12 +1,22 @@
-import { findTool } from './tools/registry'
+import { randomUUID } from 'node:crypto'
+import type { Persona } from '../../shared/types'
 import { assessRisk } from './risk'
 import { systemPrompt } from './roles'
+import { findTool } from './tools/registry'
+import type { ToolContext, ToolResult } from './tools/types'
 import type { ChatMessage, ModelProvider, RoleId, ToolCall, ToolSpec } from './types'
 
-/** Сколько последних реплик помним в диалоге. Сжатие истории — в фазе 4. */
-const HISTORY_LIMIT = 20
-/** Сколько шагов инструментов допускаем за один запрос, чтобы модель не зациклилась. */
-const MAX_STEPS = 4
+/** Сколько последних реплик беседы уходит модели дословно. */
+export const HISTORY_LIMIT = 24
+/** Сколько раундов «модель → инструменты» допускаем за один запрос. */
+export const MAX_STEPS = 8
+const STEPS_EXHAUSTED_REST =
+  'закончить: задача потребовала слишком много шагов. Уточните запрос или разбейте его на части.'
+
+/** Итог, если шаги кончились, а ответа нет. Род — по полу Луны. */
+function stepsExhausted(persona?: Persona): string {
+  return `${persona === 'male' ? 'Не успел' : 'Не успела'} ${STEPS_EXHAUSTED_REST}`
+}
 
 export interface ApprovalRequest {
   id: string
@@ -19,7 +29,10 @@ export interface TurnOptions {
   provider: ModelProvider
   role: RoleId
   history: ChatMessage[]
+  /** Текст вопроса, который сохраняется в истории (без содержимого экрана). */
   userText: string
+  /** Дополнение только для этого запроса: содержимое экрана, указание активного окна. */
+  requestContext?: string
   /** Инструменты, которые можно предлагать (пустой список — только текст). */
   tools: ToolSpec[]
   /** Приложение, в котором будет действие (для описания в подтверждении). */
@@ -29,14 +42,23 @@ export interface TurnOptions {
   /** Справка о памяти для системного промпта (не инструкции). */
   memoryContext?: string
   /** Пол Луны (род слов о себе). */
-  persona?: 'female' | 'male'
+  persona?: Persona
+  /** Контекст выполнения инструментов. Один объект на ход: главный процесс может обновлять его. */
+  toolContext: ToolContext
   /** Можно ли выполнить без вопроса (уровень доступа, список разрешённых, «запомни»). */
   canAutoApprove: (name: string, args: Record<string, unknown>) => boolean
   onDelta: (fullTextSoFar: string) => void
   /** Спрашивает пользователя перед действием. true — разрешил. */
   requestApproval: (request: ApprovalRequest) => Promise<boolean>
-  /** Выполняет подтверждённое действие и возвращает текст результата для модели. */
-  runTool: (name: string, args: Record<string, unknown>) => Promise<string>
+  /**
+   * Результат выполненного инструмента (для журнала). Ход дожидается обработчика:
+   * после open_app главный процесс успевает обновить окно-цель в toolContext.
+   */
+  onToolResult: (
+    name: string,
+    result: ToolResult,
+    args: Record<string, unknown>
+  ) => void | Promise<void>
   /** Записывает событие в журнал. */
   onEvent: (
     kind: 'tool_proposed' | 'tool_denied' | 'tool_invalid' | 'tool_auto',
@@ -46,127 +68,99 @@ export interface TurnOptions {
 }
 
 /**
- * Один ход диалога: история → модель → (инструменты с подтверждением → модель)* → текст.
- * Возвращает итоговый текст ответа.
+ * Один ход: история → модель → (инструменты с подтверждением → модель)* → текст.
+ * В историю пишется только чистый вопрос и итоговый ответ; содержимое экрана живёт один запрос.
  */
-export async function runTurn(options: TurnOptions): Promise<string> {
-  const {
-    provider,
-    role,
-    history,
-    userText,
-    tools,
-    targetApp,
-    images,
-    memoryContext,
-    persona,
-    canAutoApprove,
-    onDelta,
-    requestApproval,
-    runTool,
-    onEvent,
-    signal
-  } = options
-  history.push({ role: 'user', content: userText })
+export async function runTurn(o: TurnOptions): Promise<string> {
+  const system = o.memoryContext
+    ? `${systemPrompt(o.role, o.persona)}\n\n${o.memoryContext}`
+    : systemPrompt(o.role, o.persona)
+  const current: ChatMessage = {
+    role: 'user',
+    content: o.requestContext ? `${o.userText}\n\n${o.requestContext}` : o.userText,
+    images: o.images
+  }
   const messages: ChatMessage[] = [
-    {
-      role: 'system',
-      content: memoryContext
-        ? `${systemPrompt(role, persona)}\n\n${memoryContext}`
-        : systemPrompt(role, persona)
-    },
-    ...history.slice(-HISTORY_LIMIT)
+    { role: 'system', content: system },
+    ...o.history.slice(-HISTORY_LIMIT),
+    current
   ]
-  // Картинка прикрепляется только к текущему вопросу; в историю она не попадает.
-  if (images?.length) messages[messages.length - 1] = { ...messages[messages.length - 1], images }
-  const known = new Set(tools.map((t) => t.name))
 
-  try {
-    let finalText = ''
-    for (let step = 0; step < MAX_STEPS; step++) {
-      let text = ''
-      const calls: ToolCall[] = []
-      for await (const event of provider.streamWithTools(messages, tools, signal)) {
-        if (event.type === 'text') {
-          text += event.text
-          onDelta(text)
-        } else {
-          calls.push(event.call)
-        }
-      }
-      finalText = text
-      if (calls.length === 0) break
-
-      messages.push({ role: 'assistant', content: text, toolCalls: calls })
-      for (const call of calls) {
-        const result = await handleCall(
-          call,
-          known,
-          targetApp,
-          canAutoApprove,
-          requestApproval,
-          runTool,
-          onEvent
-        )
-        messages.push({ role: 'tool', content: result, toolCallId: call.id })
+  let finalText = ''
+  let finished = false
+  for (let step = 0; step < MAX_STEPS; step++) {
+    let text = ''
+    const calls: ToolCall[] = []
+    for await (const event of o.provider.streamWithTools(messages, o.tools, o.signal)) {
+      if (event.type === 'text') {
+        text += event.text
+        o.onDelta(text)
+      } else {
+        calls.push({ ...event.call, id: event.call.id || `call_${randomUUID()}` })
       }
     }
-    history.push({ role: 'assistant', content: finalText })
-    return finalText
-  } catch (error) {
-    history.pop() // не оставляем неотвеченную реплику пользователя
-    throw error
+    if (calls.length === 0) {
+      finalText = text
+      finished = true
+      break
+    }
+    messages.push({ role: 'assistant', content: text, toolCalls: calls })
+    for (const call of calls) {
+      const content = await handleCall(call, o)
+      messages.push({ role: 'tool', content, toolCallId: call.id })
+    }
   }
+  if (!finished) {
+    finalText = stepsExhausted(o.persona)
+    o.onDelta(finalText)
+  }
+  o.history.push({ role: 'user', content: o.userText }, { role: 'assistant', content: finalText })
+  return finalText
 }
 
-async function handleCall(
-  call: { id: string; name: string; arguments: string },
-  known: Set<string>,
-  targetApp: string | null,
-  canAutoApprove: TurnOptions['canAutoApprove'],
-  requestApproval: TurnOptions['requestApproval'],
-  runTool: TurnOptions['runTool'],
-  onEvent: TurnOptions['onEvent']
-): Promise<string> {
-  if (!known.has(call.name)) {
-    onEvent('tool_invalid', call.name)
+/** Один вызов инструмента: проверка, решение о вопросе, выполнение. Возвращает текст для модели. */
+async function handleCall(call: ToolCall, o: TurnOptions): Promise<string> {
+  const tool = findTool(call.name)
+  if (!tool || !o.tools.some((t) => t.name === call.name)) {
+    o.onEvent('tool_invalid', call.name)
     return `Инструмент «${call.name}» недоступен.`
   }
-  let args: Record<string, unknown>
+  let raw: unknown
   try {
-    args = JSON.parse(call.arguments || '{}') as Record<string, unknown>
+    raw = JSON.parse(call.arguments || '{}')
   } catch {
+    raw = undefined
+  }
+  // Аргументы — только обычный объект: null, массив, число и строка не подходят.
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    o.onEvent('tool_invalid', `${call.name}: аргументы не разобраны`)
     return 'Аргументы инструмента не разобраны.'
   }
-  const tool = findTool(call.name)
-  if (!tool) {
-    onEvent('tool_invalid', call.name)
-    return `Инструмент «${call.name}» недоступен.`
+  const parsed = tool.parse(raw as Record<string, unknown>)
+  if (!parsed.ok) {
+    o.onEvent('tool_invalid', `${call.name}: ${parsed.error}`)
+    return parsed.error
   }
-  // Проверка аргументов — в самом инструменте (реестр). Ошибку видит модель.
-  const check = tool.parse(args)
-  if (!check.ok) {
-    onEvent('tool_invalid', `${call.name}: ${check.error}`)
-    return check.error
+  const risk = assessRisk(call.name, parsed.args)
+  const base = tool.describe(parsed.args, o.targetApp)
+  const description = risk.dangerous ? `⚠ Опасно (${risk.reason}): ${base}` : base
+  // Нужен ли вопрос, решают уровень доступа и риск инструмента (см. access.ts).
+  if (o.canAutoApprove(call.name, parsed.args)) {
+    o.onEvent('tool_auto', description)
+  } else {
+    o.onEvent('tool_proposed', description)
+    const allowed = await o.requestApproval({
+      id: call.id,
+      name: call.name,
+      args: parsed.args,
+      description
+    })
+    if (!allowed) {
+      o.onEvent('tool_denied', description)
+      return 'Пользователь отклонил действие. Не повторяй его без нового запроса.'
+    }
   }
-  args = check.args
-  // Задачи и просмотр памяти выполняются без подтверждения (обратимо и видно пользователю).
-  if (tool.risk === 'auto') return runTool(call.name, args)
-  const risk = assessRisk(call.name, args)
-  const description = risk.dangerous
-    ? `⚠ Опасно (${risk.reason}): ${tool.describe(args, targetApp)}`
-    : tool.describe(args, targetApp)
-  // Уровень доступа решает, нужен ли вопрос. Отправка всегда спрашивает (см. access.ts).
-  if (canAutoApprove(call.name, args)) {
-    onEvent('tool_auto', description)
-    return runTool(call.name, args)
-  }
-
-  onEvent('tool_proposed', description)
-  const allowed = await requestApproval({ id: call.id, name: call.name, args, description })
-  if (!allowed) {
-    onEvent('tool_denied', description)
-    return 'Пользователь отклонил действие. Не повторяй его без нового запроса.'
-  }
-  return runTool(call.name, args)
+  const result = await tool.run(parsed.args, o.toolContext)
+  await o.onToolResult(call.name, result, parsed.args)
+  return result.text
 }

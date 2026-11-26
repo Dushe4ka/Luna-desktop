@@ -58,9 +58,11 @@ export class OpenAICompatibleProvider implements ModelProvider {
         pending.set(part.index, slot)
       }
     }
-    for (const slot of pending.values()) {
-      if (slot.name)
-        yield { type: 'tool_call', call: { id: slot.id, name: slot.name, arguments: slot.args } }
+    // Пустой id от сервера заменяем запасным: ответы инструментов должны ссылаться на разные вызовы.
+    for (const [index, slot] of pending) {
+      if (!slot.name) continue
+      const id = slot.id || `call_${index}_${Date.now()}`
+      yield { type: 'tool_call', call: { id, name: slot.name, arguments: slot.args } }
     }
   }
 }
