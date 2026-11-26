@@ -63,7 +63,10 @@ const writeFile: ToolDefinition = {
     }
   },
   risk: 'act',
-  parse: needPath,
+  parse: (raw) => {
+    if (!str(raw, 'path')) return invalid('Не указан путь.')
+    return typeof raw.content === 'string' ? parsed(raw) : invalid('Не указан текст.')
+  },
   describe: (args) => `Записать файл «${str(args, 'path')}»`,
   run: async (args) => {
     const path = str(args, 'path')
@@ -229,9 +232,19 @@ const fetchUrl: ToolDefinition = {
 /** Запущенные команды: кнопка «Стоп» останавливает их все. */
 const running = new Set<ChildProcess>()
 
+/** Убивает всю группу процессов, чтобы потомки не держали каналы открытыми. */
+function killTree(child: ChildProcess): void {
+  try {
+    if (child.pid) process.kill(-child.pid, 'SIGKILL')
+    else child.kill('SIGKILL')
+  } catch {
+    child.kill('SIGKILL')
+  }
+}
+
 export function killRunningCommands(): number {
   const count = running.size
-  for (const child of running) child.kill('SIGKILL')
+  for (const child of running) killTree(child)
   running.clear()
   return count
 }
@@ -258,10 +271,14 @@ const runCommand: ToolDefinition = {
     new Promise((resolve) => {
       const command = str(args, 'command')
       const cwd = str(args, 'cwd') ? expandPath(str(args, 'cwd')) : process.env.HOME || '/'
-      const child = spawn('/bin/zsh', ['-lc', command], { cwd, env: sanitizeEnv(process.env) })
+      const child = spawn('/bin/zsh', ['-lc', command], {
+        cwd,
+        env: sanitizeEnv(process.env),
+        detached: true
+      })
       running.add(child)
       let out = ''
-      const timer = setTimeout(() => child.kill('SIGKILL'), CMD_TIMEOUT_MS)
+      const timer = setTimeout(() => killTree(child), CMD_TIMEOUT_MS)
       const done = (code: number | null, error?: string): void => {
         running.delete(child)
         clearTimeout(timer)

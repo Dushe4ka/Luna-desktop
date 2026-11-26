@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FILE_TOOLS } from '../../../src/main/agent/tools/files'
+import { FILE_TOOLS, killRunningCommands } from '../../../src/main/agent/tools/files'
 import type { ToolContext, ToolDefinition } from '../../../src/main/agent/tools/types'
 
 const tool = (name: string): ToolDefinition => FILE_TOOLS.find((t) => t.spec.name === name)!
@@ -59,5 +59,27 @@ describe('fetch_url', () => {
       ok: false,
       error: 'Разрешены только http и https.'
     })
+  })
+})
+
+describe('write_file.parse', () => {
+  it('требует текст, иначе файл молча обнулился бы', () => {
+    expect(tool('write_file').parse({ path: '/tmp/x' })).toEqual({
+      ok: false,
+      error: 'Не указан текст.'
+    })
+    expect(tool('write_file').parse({ path: '/tmp/x', content: '' }).ok).toBe(true)
+  })
+})
+
+describe('killRunningCommands', () => {
+  it('останавливает команду вместе с потомками', async () => {
+    const started = Date.now()
+    const pending = tool('run_command').run({ command: 'sleep 30 & sleep 30; echo x' }, ctx)
+    await new Promise((r) => setTimeout(r, 300))
+    expect(killRunningCommands()).toBe(1)
+    const r = await pending
+    expect(Date.now() - started).toBeLessThan(3000)
+    expect(r.ok).toBe(false)
   })
 })
