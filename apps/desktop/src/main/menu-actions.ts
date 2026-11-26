@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { findFocusedWindow } from './context/screen'
+import { stopTurn } from './chat'
 import { saveSettings } from './settings'
 import { getSnapshot, isPaused, setForeground, setPaused, update } from './state'
 import { hidePanel, isPanelVisible, openMainWindow, showPanel } from './windows'
@@ -36,10 +37,15 @@ export function runMenuAction(id: MenuActionId): void {
       return
     }
     case 'pause': {
-      // На паузе новые запросы не уходят в модель, пока пауза не снята.
-      const paused = !isPaused()
-      setPaused(paused)
-      update({ state: paused ? 'paused' : 'idle' })
+      // Пауза останавливает текущий ход; новые запросы не уходят в модель, пока пауза не снята.
+      if (isPaused()) {
+        setPaused(false)
+        update({ state: 'idle' })
+      } else {
+        stopTurn()
+        setPaused(true)
+        update({ state: 'paused' })
+      }
       hidePanel()
       return
     }

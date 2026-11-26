@@ -46,13 +46,15 @@ let store: MemoryStore | null = null
 /** Сводка старой части диалога (задача 4.8). */
 let conversationSummary = ''
 /** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
-const approvals = new ApprovalQueue((current) => {
-  const state = getSnapshot().state
-  update({
-    approval: current,
-    state: current ? 'approval' : state === 'approval' ? 'acting' : state
-  })
-})
+// Состояние после снятия карточки выставляют decide (решение) или тот, кто отменил очередь.
+const approvals = new ApprovalQueue((current) =>
+  update(current ? { approval: current, state: 'approval' } : { approval: null })
+)
+
+/** Состояние покоя: на паузе значок остаётся «на паузе». */
+function restingState(): 'paused' | 'idle' {
+  return isPaused() ? 'paused' : 'idle'
+}
 
 export function openMemoryStore(path: string): void {
   store = new MemoryStore(path)
@@ -110,6 +112,8 @@ function friendlyError(error: unknown): string {
 
 /** Ждём решения пользователя по действию. Без решения действие не выполняется. */
 function requestApproval(request: ApprovalRequest): Promise<boolean> {
+  // На паузе ход уже остановлен: новых карточек не показываем.
+  if (isPaused()) return Promise.resolve(false)
   journal({ kind: 'approval_requested', detail: request.description })
   return approvals.request(request.id, request.description)
 }
@@ -119,6 +123,10 @@ export function decide(id: string, allow: boolean): void {
   const decided = approvals.decide(id, allow)
   if (!decided) return
   journal({ kind: allow ? 'approval_granted' : 'approval_denied', detail: decided.description })
+  // Карточек больше нет: после «Разрешить» Луна действует, после «Запретить» продолжает думать.
+  if (!approvals.current() && getSnapshot().state === 'approval') {
+    update({ state: allow ? 'acting' : 'thinking' })
+  }
 }
 
 /** Снимает все ожидающие подтверждения и пишет каждое в журнал как отменённое. */
@@ -219,6 +227,8 @@ export async function submit(text: string): Promise<void> {
   activeTurn = controller
 
   const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
+  // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
+  if (controller.signal.aborted) return
   if ('error' in got) {
     update({ state: 'error', reply: got.error })
     return
@@ -239,6 +249,7 @@ export async function submit(text: string): Promise<void> {
       requestApproval({ id: randomUUID(), name: 'read_screenshot', args: {}, description }),
     journal
   })
+  if (controller.signal.aborted) return
   if (screen.note) update({ screenNote: screen.note })
 
   // В режиме «наблюдать» — только чтение памяти, без действий. В остальных — все инструменты.
@@ -267,7 +278,10 @@ export async function submit(text: string): Promise<void> {
       toolContext: ctx,
       canAutoApprove: (name, args) => canAutoApprove(ctx, name, args),
       signal: controller.signal,
-      onDelta: (fullText) => update({ reply: fullText, state: 'acting' }),
+      // Остановленный или заменённый ход больше не трогает состояние значка.
+      onDelta: (fullText) => {
+        if (activeTurn === controller) update({ reply: fullText, state: 'acting' })
+      },
       requestApproval,
       onToolResult: (name, result, args) => recordToolResult(ctx, name, result, args),
       onEvent: (kind, detail) =>
@@ -275,7 +289,7 @@ export async function submit(text: string): Promise<void> {
     })
     if (activeTurn === controller) {
       activeTurn = null
-      update({ state: 'idle' })
+      update({ state: restingState() })
       const reply = getSnapshot().reply
       if (reply) addToTranscript('assistant', reply)
     }
@@ -283,7 +297,7 @@ export async function submit(text: string): Promise<void> {
   } catch (error) {
     if (activeTurn === controller) activeTurn = null
     const message = friendlyError(error)
-    if (message) {
+    if (message && !controller.signal.aborted) {
       update({ state: 'error', reply: message })
       addToTranscript('assistant', message)
     }
@@ -311,5 +325,5 @@ export function stopTurn(): void {
   activeTurn = null
   cancelApprovals()
   journal({ kind: 'stop' })
-  update({ state: 'idle', approval: null })
+  update({ state: restingState(), approval: null })
 }
