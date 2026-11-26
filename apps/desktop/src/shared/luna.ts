@@ -7,6 +7,7 @@ import type {
   MemoryLayer,
   MemorySource,
   Persona,
+  SearchProviderId,
   TaskStatus
 } from './types'
 
@@ -30,7 +31,7 @@ export interface SettingsData {
   provider: string
   model: string
   baseURL: string
-  searchProvider: 'wikipedia' | 'searxng' | 'openai'
+  searchProvider: SearchProviderId
   searxngURL: string
   vaultDir: string
   excludedApps: string[]
