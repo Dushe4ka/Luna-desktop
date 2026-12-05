@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { getStore, syncVault } from '../chat'
 import { broadcast } from '../windows'
+import { safeOn } from './safe'
 import { IPC } from '../../shared/luna'
 import { TASK_STATUSES, isOneOf } from '../../shared/types'
 
@@ -33,17 +34,21 @@ export function registerMemoryIpc(): void {
       ? { tasks: store.listTasks(200), memories: store.listMemories(200) }
       : { tasks: [], memories: [] }
   })
-  ipcMain.on(IPC.memoryDelete, (_event, kind: unknown, id: unknown) => deleteMemory(kind, id))
-  ipcMain.on(IPC.tasksUpdateStatus, (_event, id: unknown, status: unknown) => {
-    const store = getStore()
-    if (!store || typeof id !== 'string' || !isOneOf(TASK_STATUSES, status)) return
-    store.updateTaskStatus(id, status)
-    changed()
-  })
-  ipcMain.on(IPC.tasksDelete, (_event, id: unknown) => {
-    const store = getStore()
-    if (!store || typeof id !== 'string') return
-    store.deleteTask(id)
-    changed()
-  })
+  ipcMain.on(
+    IPC.memoryDelete,
+    safeOn((_event: unknown, kind: unknown, id: unknown) => deleteMemory(kind, id))
+  )
+  ipcMain.on(
+    IPC.tasksUpdateStatus,
+    safeOn((_event: unknown, id: unknown, status: unknown) => {
+      const store = getStore()
+      if (!store || typeof id !== 'string' || !isOneOf(TASK_STATUSES, status)) return
+      store.updateTaskStatus(id, status)
+      changed()
+    })
+  )
+  ipcMain.on(
+    IPC.tasksDelete,
+    safeOn((_event: unknown, id: unknown) => deleteMemory('task', id))
+  )
 }

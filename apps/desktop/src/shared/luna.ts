@@ -176,7 +176,8 @@ export interface LunaAPI {
   deleteTask(id: string): void
   listJournal(): Promise<JournalItem[]>
   listConversations(): Promise<ConversationsState>
-  createConversation(): Promise<ConversationItem>
+  /** null — база бесед недоступна. */
+  createConversation(): Promise<ConversationItem | null>
   selectConversation(id: string): void
   renameConversation(id: string, title: string): Promise<boolean>
   deleteConversation(id: string): void

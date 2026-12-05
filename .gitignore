@@ -25,3 +25,6 @@ dist/
 out/
 build/
 .DS_Store
+
+# Кэш TypeScript
+*.tsbuildinfo

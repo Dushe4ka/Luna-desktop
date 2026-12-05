@@ -4,6 +4,7 @@ import { setExcludedApps } from '../context/screen'
 import { journal } from '../journal'
 import { getSecret, hasSecret, keyAccount, setSecret } from '../secrets'
 import { getSettings, saveSettings, type Settings } from '../settings'
+import { stripUiPatch } from './settings-patch'
 import { update } from '../state'
 import { IPC } from '../../shared/luna'
 import { findProvider } from '../../shared/providers'
@@ -18,12 +19,7 @@ async function withKeyFlag(s: Settings): Promise<Settings & { hasKey: boolean }>
 async function saveFromUI(input: unknown): Promise<Settings & { hasKey: boolean }> {
   const before = getSettings()
   if (!isRecord(input)) return withKeyFlag(before)
-  const { confirmFull, ...patch } = input as Partial<Settings> & { confirmFull?: unknown }
-  // Режим и геометрию окон ведёт главный процесс, из интерфейса их не принимаем.
-  delete (patch as Partial<Settings>).viewMode
-  delete (patch as Partial<Settings>).activeConversationId
-  delete (patch as Partial<Settings>).orbPosition
-  delete (patch as Partial<Settings>).windowBounds
+  const { patch, confirmFull } = stripUiPatch(input)
   // Полный доступ включается только с явным подтверждением (спека §6).
   if (patch.accessLevel === 'full' && before.accessLevel !== 'full' && confirmFull !== true) {
     delete patch.accessLevel
