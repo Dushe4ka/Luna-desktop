@@ -121,16 +121,25 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
   margin-top: var(--space-6);
-  align-items: start;
 }
 
+/* Карточки ряда одной высоты; пустая заглушка растягивается на всю карточку. */
 .list-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: var(--surface);
   box-shadow: var(--shadow-1);
+}
+
+.list-panel > .list-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
 }
 
 .memory-row {
