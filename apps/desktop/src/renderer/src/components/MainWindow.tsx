@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import type { LunaSnapshot, TranscriptItem } from '../../../shared/luna'
+import type { LunaSnapshot, MessageItem } from '../../../shared/luna'
 import { MemoryView, Reply, SettingsView } from './PanelView'
 
 type Nav = 'chat' | 'memory' | 'settings'
@@ -62,14 +62,10 @@ export default function MainWindow(): ReactElement {
 
 /** Лента диалога и поле ввода. Подтверждения действий показываются в маленькой панели. */
 function ChatPane(): ReactElement {
-  const [items, setItems] = useState<TranscriptItem[]>([])
+  // Сообщения беседы приходят по каналам бесед (задача 4); окно переписывается в задачах 6–8.
+  const [items] = useState<MessageItem[]>([])
   const [text, setText] = useState('')
   const feedRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    void window.luna.getTranscript().then(setItems)
-    return window.luna.onTranscript(setItems)
-  }, [])
 
   useEffect(() => {
     feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight })

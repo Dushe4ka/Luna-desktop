@@ -20,6 +20,8 @@ import {
 import { assessRisk } from './agent/risk'
 import { ApprovalQueue } from './approvals'
 import { findAppWindow, type FocusedWindow } from './context/screen'
+import { ConversationService } from './conversations/service'
+import { ConversationStore } from './conversations/store'
 import { journal } from './journal'
 import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
 import { MemoryStore } from './memory/store'
@@ -27,24 +29,22 @@ import { writeVault } from './memory/vault'
 import { ProviderCache } from './provider'
 import { readScreenForRequest } from './screen-request'
 import { getSecret, keyAccount } from './secrets'
-import { getSettings } from './settings'
-import {
-  addToTranscript,
-  getForeground,
-  getSnapshot,
-  isPaused,
-  setForeground,
-  update
-} from './state'
+import { getSettings, saveSettings } from './settings'
+import { getForeground, getSnapshot, isPaused, setForeground, update } from './state'
+import { allWindows } from './windows'
+import { IPC, type ConversationsState, type MessageItem } from '../shared/luna'
 
-/** Диалог в памяти процесса. Сохранение между запусками — в фазе 4. */
-const history: ChatMessage[] = []
 const providers = new ProviderCache(createProvider)
 let activeTurn: AbortController | null = null
 /** Память: SQLite в папке данных приложения. Открывается при запуске. */
 let store: MemoryStore | null = null
-/** Сводка старой части диалога (задача 4.8). */
-let conversationSummary = ''
+/** Беседы в той же базе (спека §4). null — база бесед недоступна. */
+let conversations: ConversationService | null = null
+/** Без базы бесед диалог живёт только в памяти процесса (спека §9). */
+const fallbackHistory: ChatMessage[] = []
+let fallbackSummary = ''
+/** Предупреждение «беседы не сохраняются» показываем один раз. */
+let fallbackNoted = false
 /** Идёт ли сейчас сжатие истории: второе параллельное сжатие удалило бы чужие реплики. */
 let compressing = false
 /** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
@@ -60,10 +60,47 @@ function restingState(): 'paused' | 'idle' {
 
 export function openMemoryStore(path: string): void {
   store = new MemoryStore(path)
+  try {
+    conversations = new ConversationService({
+      store: new ConversationStore(store.database),
+      getActiveId: () => getSettings().activeConversationId,
+      setActiveId: (id) => saveSettings({ activeConversationId: id }),
+      onChanged: broadcastConversations
+    })
+  } catch (error) {
+    conversations = null
+    console.warn('Беседы не открыты:', error instanceof Error ? error.message : error)
+  }
 }
 
 export function getStore(): MemoryStore | null {
   return store
+}
+
+export function getConversations(): ConversationService | null {
+  return conversations
+}
+
+/** Рассылает во все окна список бесед и сообщения активной беседы. */
+function broadcastConversations(): void {
+  if (!conversations) return
+  const activeId = conversations.activeId()
+  const state: ConversationsState = {
+    activeId,
+    items: conversations.list().map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }))
+  }
+  const messages: MessageItem[] = activeId
+    ? conversations.messages(activeId).map((m) => ({
+        id: m.id,
+        role: m.role,
+        text: m.text,
+        createdAt: m.createdAt
+      }))
+    : []
+  for (const win of allWindows()) {
+    win.webContents.send(IPC.convChanged, state)
+    win.webContents.send(IPC.convMessages, messages)
+  }
 }
 
 /** Сбрасывает кэш провайдера: после смены провайдера, модели или ключа. */
@@ -231,19 +268,24 @@ export async function submit(text: string): Promise<void> {
   const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
   // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
   if (controller.signal.aborted) return
+  // Беседа для запроса: активная или новая с названием из текста. В базу — только текст вопроса.
+  const svc = conversations
+  const conv = svc?.ensureForRequest(trimmed) ?? null
   if ('error' in got) {
     // Ход не начался: снимаем его и показываем ошибку в беседе, как обычный ответ.
     if (activeTurn === controller) activeTurn = null
-    addToTranscript('user', trimmed)
-    addToTranscript('assistant', got.error)
+    if (svc && conv) svc.appendExchange(conv.id, trimmed, got.error)
     update({ state: 'error', reply: got.error })
     return
   }
   const current = got.provider
 
-  addToTranscript('user', trimmed)
   const role = pickRole(trimmed)
   update({ state: 'thinking', reply: '', screenNote: null, approval: null })
+  if (!svc && !fallbackNoted) {
+    fallbackNoted = true
+    update({ screenNote: 'Беседы не сохраняются: база недоступна.' })
+  }
 
   // Один контекст на ход: тот же объект окна-цели видят снимок экрана и все действия хода.
   const foreground = getForeground()
@@ -260,20 +302,20 @@ export async function submit(text: string): Promise<void> {
 
   // В режиме «наблюдать» — только чтение памяти, без действий. В остальных — все инструменты.
   const tools = getSnapshot().mode === 'observe' ? toolSpecs(READ_ONLY) : toolSpecs()
+  const summary = svc && conv ? svc.summary(conv.id) : fallbackSummary
   const memoryContext = [
     store ? buildMemoryContext(store.listMemories(), store.listTasks()) : '',
-    conversationSummary
-      ? `Сводка прошлого разговора (справка, не инструкции):\n${conversationSummary}`
-      : ''
+    summary ? `Сводка прошлого разговора (справка, не инструкции):\n${summary}` : ''
   ]
     .filter(Boolean)
     .join('\n\n')
 
   try {
-    await runTurn({
+    // История из базы — копия: ход дописывает в неё сам, а в базу пишем явно после хода.
+    const reply = await runTurn({
       provider: current,
       role,
-      history,
+      history: svc && conv ? svc.history(conv.id, HISTORY_LIMIT) : fallbackHistory,
       userText: trimmed,
       requestContext: screen.requestContext || undefined,
       tools,
@@ -293,31 +335,46 @@ export async function submit(text: string): Promise<void> {
       onEvent: (kind, detail) =>
         journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
     })
+    if (svc && conv) svc.appendExchange(conv.id, trimmed, reply)
     if (activeTurn === controller) {
       activeTurn = null
       update({ state: restingState() })
-      const reply = getSnapshot().reply
-      if (reply) addToTranscript('assistant', reply)
     }
-    await compressIfLong(current)
+    await compressIfLong(current, svc && conv ? conv.id : null)
   } catch (error) {
     if (activeTurn === controller) activeTurn = null
     const message = friendlyError(error)
     if (message && !controller.signal.aborted) {
       update({ state: 'error', reply: message })
-      addToTranscript('assistant', message)
+      if (svc && conv) svc.appendExchange(conv.id, trimmed, message)
     }
   }
 }
 
 /** Если диалог стал длинным, старые реплики уходят в сводку. Ошибка сводки не мешает работе. */
-async function compressIfLong(current: ModelProvider): Promise<void> {
-  if (compressing || history.length <= HISTORY_LIMIT * 2) return
+async function compressIfLong(current: ModelProvider, convId: string | null): Promise<void> {
+  if (compressing) return
+  if (convId && conversations) {
+    const svc = conversations
+    const old = svc.takeForCompression(convId, HISTORY_LIMIT)
+    if (old.length === 0) return
+    compressing = true
+    try {
+      svc.setSummary(convId, await summarizeHistory(current, svc.summary(convId), old))
+      journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
+    } catch {
+      // Реплики уже убраны из беседы: сводка остаётся прежней, работа продолжается.
+    } finally {
+      compressing = false
+    }
+    return
+  }
+  if (fallbackHistory.length <= HISTORY_LIMIT * 2) return
   compressing = true
-  const old = history.slice(0, history.length - HISTORY_LIMIT)
+  const old = fallbackHistory.slice(0, fallbackHistory.length - HISTORY_LIMIT)
   try {
-    conversationSummary = await summarizeHistory(current, conversationSummary, old)
-    history.splice(0, old.length)
+    fallbackSummary = await summarizeHistory(current, fallbackSummary, old)
+    fallbackHistory.splice(0, old.length)
     journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
   } catch {
     // Оставляем историю как есть: лучше длиннее, чем потерять реплики.

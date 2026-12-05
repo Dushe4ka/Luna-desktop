@@ -4,8 +4,7 @@ import {
   type LunaAPI,
   type LunaSnapshot,
   type MenuActionId,
-  type PanelView,
-  type TranscriptItem
+  type PanelView
 } from '../shared/luna'
 
 // Узкий мост: интерфейс получает только перечисленные функции, без прямого доступа к Node.js.
@@ -37,13 +36,7 @@ const luna: LunaAPI = {
   saveSettings: (patch) => ipcRenderer.invoke(IPC.settingsSave, patch),
   saveProviderKey: (providerId, value) =>
     ipcRenderer.invoke(IPC.settingsProviderKey, providerId, value),
-  testProvider: () => ipcRenderer.invoke(IPC.settingsTest),
-  getTranscript: () => ipcRenderer.invoke(IPC.transcriptGet),
-  onTranscript: (callback) => {
-    const listener = (_event: unknown, items: TranscriptItem[]): void => callback(items)
-    ipcRenderer.on(IPC.transcript, listener)
-    return () => ipcRenderer.removeListener(IPC.transcript, listener)
-  }
+  testProvider: () => ipcRenderer.invoke(IPC.settingsTest)
 }
 
 contextBridge.exposeInMainWorld('luna', luna)

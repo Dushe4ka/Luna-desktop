@@ -18,12 +18,25 @@ export type OrbState =
 /** Что показывает панель, которая открывается от значка. */
 export type PanelView = 'menu' | 'input' | 'memory' | 'settings'
 
-/** Сообщение в ленте полного окна. */
-export interface TranscriptItem {
+/** Беседа в списке полного окна. */
+export interface ConversationItem {
+  id: string
+  title: string
+  updatedAt: string
+}
+
+/** Сообщение беседы. */
+export interface MessageItem {
   id: number
   role: 'user' | 'assistant'
   text: string
-  ts: string
+  createdAt: string
+}
+
+/** Список бесед и активная беседа. */
+export interface ConversationsState {
+  activeId: string | null
+  items: ConversationItem[]
 }
 
 /** Настройки для экрана. Ключ отдаём только признаком «сохранён». */
@@ -99,8 +112,8 @@ export const IPC = {
   settingsSave: 'luna:settings-save',
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
-  transcriptGet: 'luna:transcript-get',
-  transcript: 'luna:transcript'
+  convChanged: 'luna:conv-changed',
+  convMessages: 'luna:conv-messages'
 } as const
 
 /** API, который мост открывает интерфейсу через window.luna. */
@@ -118,8 +131,6 @@ export interface LunaAPI {
   listMemory(): Promise<MemorySnapshot>
   deleteMemory(kind: 'task' | 'memory', id: string): void
   getSettings(): Promise<SettingsData>
-  getTranscript(): Promise<TranscriptItem[]>
-  onTranscript(callback: (items: TranscriptItem[]) => void): () => void
   saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>

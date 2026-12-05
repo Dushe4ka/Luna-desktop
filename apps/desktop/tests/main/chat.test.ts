@@ -9,16 +9,19 @@ vi.mock('../../src/main/secrets', () => ({
   getSecret: vi.fn(async () => null),
   keyAccount: (id: string) => id
 }))
+const settings = vi.hoisted(() => ({
+  accessLevel: 'ask',
+  allowlist: [],
+  persona: 'female',
+  searchProvider: 'wikipedia',
+  searxngURL: '',
+  model: 'm',
+  vaultDir: '/nonexistent',
+  activeConversationId: null as string | null
+}))
 vi.mock('../../src/main/settings', () => ({
-  getSettings: () => ({
-    accessLevel: 'ask',
-    allowlist: [],
-    persona: 'female',
-    searchProvider: 'wikipedia',
-    searxngURL: '',
-    model: 'm',
-    vaultDir: '/nonexistent'
-  })
+  getSettings: () => settings,
+  saveSettings: (patch: Partial<typeof settings>) => Object.assign(settings, patch)
 }))
 vi.mock('../../src/main/memory/vault', () => ({ writeVault: vi.fn() }))
 const providerGet = vi.fn()
@@ -43,8 +46,8 @@ vi.mock('../../src/main/agent', () => ({
   toolSpecs: () => []
 }))
 
-const { openMemoryStore, stopTurn, submit } = await import('../../src/main/chat')
-const { getSnapshot, getTranscript } = await import('../../src/main/state')
+const { getConversations, openMemoryStore, stopTurn, submit } = await import('../../src/main/chat')
+const { getSnapshot } = await import('../../src/main/state')
 
 openMemoryStore(':memory:')
 
@@ -54,17 +57,22 @@ describe('chat.submit', () => {
     runTurn.mockReset()
     summarizeHistory.mockReset()
     providerGet.mockReset()
+    // Каждый тест — в новой беседе.
+    settings.activeConversationId = null
   })
+
+  /** Сообщения активной беседы: роль и текст. */
+  const activeMessages = (): string[][] => {
+    const svc = getConversations()
+    const id = svc?.activeId()
+    return svc && id ? svc.messages(id).map((m) => [m.role, m.text]) : []
+  }
 
   it('ошибка провайдера снимает ход и попадает в беседу', async () => {
     providerGet.mockResolvedValue({ error: 'Не указан ключ провайдера.' })
     await submit('привет')
     expect(getSnapshot().state).toBe('error')
-    expect(
-      getTranscript()
-        .slice(-2)
-        .map((t) => [t.role, t.text])
-    ).toEqual([
+    expect(activeMessages()).toEqual([
       ['user', 'привет'],
       ['assistant', 'Не указан ключ провайдера.']
     ])
@@ -78,6 +86,7 @@ describe('chat.submit', () => {
     runTurn.mockImplementation(async (o: { history: unknown[]; onDelta: (t: string) => void }) => {
       o.history.push({ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' })
       o.onDelta('a')
+      return 'a'
     })
     let finish!: (summary: string) => void
     summarizeHistory.mockImplementation(() => new Promise<string>((r) => (finish = r)))
@@ -90,5 +99,39 @@ describe('chat.submit', () => {
     finish('сводка')
     await second
     expect(journal).toHaveBeenCalledWith({ kind: 'summary', detail: 'сжато реплик: 3' })
+  })
+
+  it('успешный ход пишет в беседу вопрос и ответ, история для модели — из беседы', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    summarizeHistory.mockResolvedValue('сводка')
+    const seen: unknown[][] = []
+    runTurn.mockImplementation(async (o: { history: unknown[] }) => {
+      seen.push([...o.history])
+      return 'ответ'
+    })
+    await submit('первый вопрос')
+    expect(activeMessages()).toEqual([
+      ['user', 'первый вопрос'],
+      ['assistant', 'ответ']
+    ])
+    expect(getConversations()?.list()[0].title).toBe('первый вопрос')
+    await submit('второй вопрос')
+    // HISTORY_LIMIT в заглушке — 1: модель получает только последнее сообщение беседы.
+    expect(seen[1]).toEqual([{ role: 'assistant', content: 'ответ' }])
+  })
+
+  it('остановленный ход ничего не пишет в беседу', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    runTurn.mockImplementation(
+      (o: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) =>
+          o.signal.addEventListener('abort', () => reject(new Error('aborted')))
+        )
+    )
+    const pending = submit('долгий вопрос')
+    await vi.waitFor(() => expect(runTurn).toHaveBeenCalled())
+    stopTurn()
+    await pending
+    expect(activeMessages()).toEqual([])
   })
 })

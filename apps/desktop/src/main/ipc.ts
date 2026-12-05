@@ -5,7 +5,7 @@ import { journal } from './journal'
 import { openPanelFor, runMenuAction } from './menu-actions'
 import { getSecret, hasSecret, keyAccount, setSecret } from './secrets'
 import { getSettings, saveSettings, type Settings } from './settings'
-import { getSnapshot, getTranscript, update } from './state'
+import { getSnapshot, update } from './state'
 import { dragBy, hidePanel } from './windows'
 import { IPC, type MenuActionId, type PanelView } from '../shared/luna'
 import { findProvider } from '../shared/providers'
@@ -97,7 +97,6 @@ function deleteMemory(kind: unknown, id: unknown): void {
 /** Все каналы между интерфейсом и главным процессом. Каждый проверяет типы входа. */
 export function registerIpc(): void {
   ipcMain.handle(IPC.snapshot, () => getSnapshot())
-  ipcMain.handle(IPC.transcriptGet, () => getTranscript())
   ipcMain.handle(IPC.memoryList, () => {
     const store = getStore()
     return store

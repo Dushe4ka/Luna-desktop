@@ -36,6 +36,8 @@ export interface Settings {
   persona: Persona
   /** Записи вида "open_app:Calculator" для уровня «по списку». */
   allowlist: string[]
+  /** Активная беседа (спека §4). null — активной нет. */
+  activeConversationId: string | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,7 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: 'assist',
   accessLevel: 'ask',
   persona: 'female',
-  allowlist: []
+  allowlist: [],
+  activeConversationId: null
 }
 
 let filePath = ''
@@ -113,6 +116,10 @@ function sanitize(input: Settings): Settings {
     allowlist: (Array.isArray(input.allowlist) ? input.allowlist : [])
       .map((a) => String(a).trim().slice(0, 120))
       .filter((a) => /^[a-z_]+:.+$/.test(a))
-      .slice(0, 100)
+      .slice(0, 100),
+    activeConversationId:
+      typeof input.activeConversationId === 'string' && input.activeConversationId.trim()
+        ? input.activeConversationId.trim().slice(0, 100)
+        : null
   }
 }
