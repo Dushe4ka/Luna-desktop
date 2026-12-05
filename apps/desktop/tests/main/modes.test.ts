@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LEAVE_TIMEOUT_MS, ModeController, type ModeDeps } from '../../src/main/modes'
 import type { ViewMode } from '../../src/shared/types'
 
-function setup(initial: ViewMode = 'orb'): {
+function setup(
+  initial: ViewMode = 'orb',
+  persist?: (mode: ViewMode) => void
+): {
   c: ModeController
   log: string[]
   fire: () => void
@@ -17,7 +20,7 @@ function setup(initial: ViewMode = 'orb'): {
       hide: (m) => log.push(`hide:${m}`),
       askLeave: (m) => log.push(`leave:${m}`)
     },
-    persist: (m) => persisted.push(m),
+    persist: persist ?? ((m) => persisted.push(m)),
     notify: (m) => log.push(`notify:${m}`),
     setTimer: (fn, ms) => {
       expect(ms).toBe(LEAVE_TIMEOUT_MS)
@@ -84,5 +87,18 @@ describe('ModeController', () => {
     expect(c.isTransitioning()).toBe(true)
     c.leaveDone('orb')
     expect(c.isTransitioning()).toBe(false)
+  })
+
+  it('сбой записи режима не пропускает уведомление окон', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { c, log } = setup('orb', () => {
+      throw new Error('EACCES')
+    })
+    c.toggle()
+    c.leaveDone('orb')
+    expect(log).toEqual(['leave:orb', 'hide:orb', 'show:window', 'notify:window'])
+    expect(c.current()).toBe('window')
+    expect(warn).toHaveBeenCalledWith('Режим не сохранён:', 'EACCES')
+    warn.mockRestore()
   })
 })

@@ -65,7 +65,12 @@ export class ModeController {
     this.deps.windows.hide(t.from)
     this.deps.windows.show(t.to)
     this.mode = t.to
-    this.deps.persist(t.to)
+    // Сбой записи настроек не должен пропустить уведомление окон о смене режима.
+    try {
+      this.deps.persist(t.to)
+    } catch (error) {
+      console.warn('Режим не сохранён:', error instanceof Error ? error.message : error)
+    }
     this.deps.notify(t.to)
   }
 }
