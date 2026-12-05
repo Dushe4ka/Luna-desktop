@@ -42,6 +42,25 @@ export interface ConversationsState {
   items: ConversationItem[]
 }
 
+/** Запись журнала для экрана «Журнал». */
+export interface JournalItem {
+  ts: string
+  kind: string
+  detail: string
+}
+
+/** Группы записей журнала для фильтров экрана. */
+export const JOURNAL_GROUPS: Record<
+  'read' | 'actions' | 'approvals' | 'refusals' | 'stops',
+  string[]
+> = {
+  read: ['read'],
+  actions: ['action_done', 'action_failed', 'tool_proposed', 'tool_invalid'],
+  approvals: ['approval_requested', 'approval_granted', 'approval_auto'],
+  refusals: ['approval_denied', 'tool_denied', 'read_refused'],
+  stops: ['stop']
+}
+
 /** Настройки для экрана. Ключ отдаём только признаком «сохранён». */
 export interface SettingsData {
   provider: string
@@ -117,8 +136,17 @@ export const IPC = {
   settingsSave: 'luna:settings-save',
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
-  convChanged: 'luna:conv-changed',
+  convList: 'luna:conv-list',
+  convCreate: 'luna:conv-create',
+  convSelect: 'luna:conv-select',
+  convRename: 'luna:conv-rename',
+  convDelete: 'luna:conv-delete',
   convMessages: 'luna:conv-messages',
+  convChanged: 'luna:conv-changed',
+  tasksUpdateStatus: 'luna:tasks-update-status',
+  tasksDelete: 'luna:tasks-delete',
+  memoryChanged: 'luna:memory-changed',
+  journalList: 'luna:journal-list',
   modeGet: 'luna:mode-get',
   modeToggle: 'luna:mode-toggle',
   modeSet: 'luna:mode-set',
@@ -143,6 +171,19 @@ export interface LunaAPI {
   decide(id: string, allow: boolean): void
   listMemory(): Promise<MemorySnapshot>
   deleteMemory(kind: 'task' | 'memory', id: string): void
+  onMemoryChanged(callback: () => void): () => void
+  updateTaskStatus(id: string, status: TaskStatus): void
+  deleteTask(id: string): void
+  listJournal(): Promise<JournalItem[]>
+  listConversations(): Promise<ConversationsState>
+  createConversation(): Promise<ConversationItem>
+  selectConversation(id: string): void
+  renameConversation(id: string, title: string): Promise<boolean>
+  deleteConversation(id: string): void
+  /** Сообщения активной беседы. */
+  getMessages(): Promise<MessageItem[]>
+  onConversations(callback: (state: ConversationsState) => void): () => void
+  onMessages(callback: (messages: MessageItem[]) => void): () => void
   getSettings(): Promise<SettingsData>
   saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
   saveProviderKey(providerId: string, value: string): Promise<boolean>

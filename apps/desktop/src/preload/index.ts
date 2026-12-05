@@ -1,9 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC,
+  type ConversationsState,
   type LunaAPI,
   type LunaSnapshot,
   type MenuActionId,
+  type MessageItem,
   type PanelView
 } from '../shared/luna'
 import type { ViewMode } from '../shared/types'
@@ -33,6 +35,30 @@ const luna: LunaAPI = {
   decide: (id: string, allow: boolean) => ipcRenderer.send(IPC.decide, id, allow),
   listMemory: () => ipcRenderer.invoke(IPC.memoryList),
   deleteMemory: (kind, id) => ipcRenderer.send(IPC.memoryDelete, kind, id),
+  onMemoryChanged: (callback) => {
+    const listener = (): void => callback()
+    ipcRenderer.on(IPC.memoryChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.memoryChanged, listener)
+  },
+  updateTaskStatus: (id, status) => ipcRenderer.send(IPC.tasksUpdateStatus, id, status),
+  deleteTask: (id) => ipcRenderer.send(IPC.tasksDelete, id),
+  listJournal: () => ipcRenderer.invoke(IPC.journalList),
+  listConversations: () => ipcRenderer.invoke(IPC.convList),
+  createConversation: () => ipcRenderer.invoke(IPC.convCreate),
+  selectConversation: (id) => ipcRenderer.send(IPC.convSelect, id),
+  renameConversation: (id, title) => ipcRenderer.invoke(IPC.convRename, id, title),
+  deleteConversation: (id) => ipcRenderer.send(IPC.convDelete, id),
+  getMessages: () => ipcRenderer.invoke(IPC.convMessages),
+  onConversations: (callback) => {
+    const listener = (_event: unknown, state: ConversationsState): void => callback(state)
+    ipcRenderer.on(IPC.convChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.convChanged, listener)
+  },
+  onMessages: (callback) => {
+    const listener = (_event: unknown, messages: MessageItem[]): void => callback(messages)
+    ipcRenderer.on(IPC.convMessages, listener)
+    return () => ipcRenderer.removeListener(IPC.convMessages, listener)
+  },
   getSettings: () => ipcRenderer.invoke(IPC.settingsGet),
   saveSettings: (patch) => ipcRenderer.invoke(IPC.settingsSave, patch),
   saveProviderKey: (providerId, value) =>

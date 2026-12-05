@@ -1,29 +1,12 @@
 import { ipcMain } from 'electron'
-import { decide, getStore, resetProvider, stopTurn, submit, syncVault } from './chat'
-import { setExcludedApps } from './context/screen'
-import { journal } from './journal'
-import { openPanelFor, runMenuAction } from './menu-actions'
-import { getSecret, hasSecret, keyAccount, setSecret } from './secrets'
-import { getSettings, saveSettings, type Settings } from './settings'
-import { getModes } from './modes'
-import { getSnapshot, update } from './state'
-import { dragBy, hidePanel } from './windows'
-import { IPC, type MenuActionId, type PanelView } from '../shared/luna'
-import { findProvider } from '../shared/providers'
-import { VIEW_MODES, isOneOf } from '../shared/types'
-
-/** Допустимые значения из интерфейса: всё остальное из IPC отбрасываем. */
-const PANEL_VIEWS = ['menu', 'input', 'memory', 'settings'] as const satisfies readonly PanelView[]
-const MENU_ACTIONS = [
-  'history',
-  'text',
-  'mode',
-  'settings',
-  'pause',
-  'quit',
-  'window'
-] as const satisfies readonly MenuActionId[]
-const MEMORY_KINDS = ['task', 'memory'] as const
+import { resetProvider, syncVault } from '../chat'
+import { setExcludedApps } from '../context/screen'
+import { journal } from '../journal'
+import { getSecret, hasSecret, keyAccount, setSecret } from '../secrets'
+import { getSettings, saveSettings, type Settings } from '../settings'
+import { update } from '../state'
+import { IPC } from '../../shared/luna'
+import { findProvider } from '../../shared/providers'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -87,60 +70,12 @@ async function testProvider(): Promise<{ ok: boolean; message: string }> {
   }
 }
 
-function deleteMemory(kind: unknown, id: unknown): void {
-  const store = getStore()
-  if (!store || !isOneOf(MEMORY_KINDS, kind) || typeof id !== 'string') return
-  if (kind === 'task') {
-    store.deleteTask(id)
-  } else {
-    const num = Number(id)
-    if (!Number.isInteger(num)) return
-    store.deleteMemory(num)
-  }
-  syncVault()
-}
-
-/** Все каналы между интерфейсом и главным процессом. Каждый проверяет типы входа. */
-export function registerIpc(): void {
-  ipcMain.handle(IPC.snapshot, () => getSnapshot())
-  ipcMain.handle(IPC.memoryList, () => {
-    const store = getStore()
-    return store
-      ? { tasks: store.listTasks(200), memories: store.listMemories(200) }
-      : { tasks: [], memories: [] }
-  })
+/** Настройки, ключи провайдеров и проверка подключения. */
+export function registerSettingsIpc(): void {
   ipcMain.handle(IPC.settingsGet, () => withKeyFlag(getSettings()))
   ipcMain.handle(IPC.settingsSave, (_event, input: unknown) => saveFromUI(input))
   ipcMain.handle(IPC.settingsProviderKey, (_event, providerId: unknown, value: unknown) =>
     saveProviderKey(providerId, value)
   )
   ipcMain.handle(IPC.settingsTest, () => testProvider())
-  ipcMain.on(IPC.openPanel, (_event, view: unknown) => {
-    if (isOneOf(PANEL_VIEWS, view)) void openPanelFor(view)
-  })
-  ipcMain.on(IPC.memoryDelete, (_event, kind: unknown, id: unknown) => deleteMemory(kind, id))
-  ipcMain.on(IPC.hidePanel, () => hidePanel())
-  ipcMain.on(IPC.action, (_event, id: unknown) => {
-    if (isOneOf(MENU_ACTIONS, id)) runMenuAction(id)
-  })
-  ipcMain.on(IPC.submit, (_event, text: unknown) => {
-    if (typeof text === 'string') void submit(text)
-  })
-  ipcMain.on(IPC.dragBy, (_event, dx: unknown, dy: unknown) => {
-    if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx + dy)) {
-      dragBy(dx, dy)
-    }
-  })
-  ipcMain.handle(IPC.modeGet, () => getModes().current())
-  ipcMain.on(IPC.modeToggle, () => getModes().toggle())
-  ipcMain.on(IPC.modeSet, (_event, mode: unknown) => {
-    if (isOneOf(VIEW_MODES, mode)) getModes().set(mode)
-  })
-  ipcMain.on(IPC.modeLeaveDone, (_event, mode: unknown) => {
-    if (isOneOf(VIEW_MODES, mode)) getModes().leaveDone(mode)
-  })
-  ipcMain.on(IPC.stop, () => stopTurn())
-  ipcMain.on(IPC.decide, (_event, id: unknown, allow: unknown) => {
-    if (typeof id === 'string' && typeof allow === 'boolean') decide(id, allow)
-  })
 }
