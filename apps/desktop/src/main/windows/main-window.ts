@@ -1,4 +1,4 @@
-import { BrowserWindow, screen } from 'electron'
+import { app, BrowserWindow, screen } from 'electron'
 import { basePreferences, loadView, onceRendered } from './common'
 import type { ShowGate } from './gate'
 
@@ -57,6 +57,8 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   gate = onceRendered(win, () => {
     if (win.isMinimized()) win.restore()
     win.show()
+    // Из другой программы окно без этого получает фокус, а ввод остаётся у неё (macOS).
+    app.focus({ steal: true })
     win.focus()
   })
 

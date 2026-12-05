@@ -27,10 +27,19 @@ import { HOTKEY_INPUT, HOTKEY_MODE } from '../shared/hotkeys'
 import { IPC } from '../shared/luna'
 import { PROVIDERS } from '../shared/providers'
 
+/** Сохраняет настройки; сбой записи (диск, права) не должен стать необработанной ошибкой. */
+function trySaveSettings(patch: Parameters<typeof saveSettings>[0]): void {
+  try {
+    saveSettings(patch)
+  } catch (error) {
+    console.warn('Настройки не сохранены:', error instanceof Error ? error.message : error)
+  }
+}
+
 /** Создаёт все три окна: значок, панель и скрытое полное окно. */
 function createWindows(): void {
   const settings = getSettings()
-  createOrbWindow(settings.orbPosition, (orbPosition) => saveSettings({ orbPosition }))
+  createOrbWindow(settings.orbPosition, (orbPosition) => trySaveSettings({ orbPosition }))
   createPanelWindow()
   createMainWindow({
     bounds: settings.windowBounds,
@@ -39,7 +48,7 @@ function createWindows(): void {
       if (modes.current() === 'orb' && !modes.isTransitioning()) hideMain()
       else modes.set('orb')
     },
-    onBoundsChanged: (windowBounds) => saveSettings({ windowBounds })
+    onBoundsChanged: (windowBounds) => trySaveSettings({ windowBounds })
   })
 }
 
@@ -76,7 +85,7 @@ app.whenReady().then(async () => {
       },
       askLeave: (mode) => sendTo(mode, IPC.modeLeave)
     },
-    persist: (viewMode) => saveSettings({ viewMode }),
+    persist: (viewMode) => trySaveSettings({ viewMode }),
     // Вместе с режимом — сторона экрана, где был значок: оттуда растёт полное окно.
     notify: (mode) => broadcast(IPC.modeChanged, mode, orbSide()),
     setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -106,6 +115,9 @@ app.whenReady().then(async () => {
       createWindows()
       if (modes.current() === 'orb') showOrb()
       else showMain()
+    } else if (modes.current() === 'orb') {
+      // Клик по значку в Dock в режиме значка открывает полное окно.
+      modes.set('window')
     }
   })
 })
