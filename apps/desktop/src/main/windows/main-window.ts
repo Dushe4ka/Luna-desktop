@@ -1,0 +1,99 @@
+import { BrowserWindow, screen } from 'electron'
+import { basePreferences, loadView, whenReady } from './common'
+
+export interface MainBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface MainWindowOptions {
+  /** Сохранённые границы; применяются, только если пересекаются с каким-то экраном. */
+  bounds: MainBounds | null
+  /** Красная кнопка закрытия: окно не закрываем, а переходим в режим значка. */
+  onCloseRequest: () => void
+  onBoundsChanged: (bounds: MainBounds) => void
+}
+
+const DEFAULT_SIZE = { width: 1120, height: 740 }
+const BOUNDS_DEBOUNCE_MS = 500
+
+let mainWindow: BrowserWindow | null = null
+let quitting = false
+
+/** Включается на before-quit: тогда закрытие окна не перехватываем. */
+export function setQuitting(value: boolean): void {
+  quitting = value
+}
+
+function intersectsDisplay(b: MainBounds): boolean {
+  return screen.getAllDisplays().some((d) => {
+    const a = d.workArea
+    return (
+      b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y
+    )
+  })
+}
+
+/** Полное окно Луны: создаётся один раз, скрывается и показывается, не уничтожаясь. */
+export function createMainWindow(options: MainWindowOptions): BrowserWindow {
+  const saved = options.bounds && intersectsDisplay(options.bounds) ? options.bounds : null
+  const win = new BrowserWindow({
+    ...(saved ?? DEFAULT_SIZE),
+    minWidth: 720,
+    minHeight: 520,
+    title: 'Луна',
+    titleBarStyle: 'hiddenInset',
+    backgroundColor: '#0b0d14',
+    show: false,
+    fullscreenable: true,
+    webPreferences: basePreferences()
+  })
+  mainWindow = win
+  loadView(win, 'main')
+
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const scheduleBounds = (): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = null
+      if (!win.isDestroyed() && !win.isFullScreen() && !win.isMinimized()) {
+        options.onBoundsChanged(win.getBounds())
+      }
+    }, BOUNDS_DEBOUNCE_MS)
+  }
+  win.on('resize', scheduleBounds)
+  win.on('move', scheduleBounds)
+
+  win.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    options.onCloseRequest()
+  })
+  win.on('closed', () => {
+    if (timer) clearTimeout(timer)
+    mainWindow = null
+  })
+  return win
+}
+
+export function getMainWindow(): BrowserWindow | null {
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
+}
+
+/** Показывает и фокусирует полное окно. */
+export function showMain(): void {
+  const win = getMainWindow()
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  whenReady(win, () => {
+    win.show()
+    win.focus()
+  })
+}
+
+export function hideMain(): void {
+  const win = getMainWindow()
+  if (win?.isVisible()) win.hide()
+}

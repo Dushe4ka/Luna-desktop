@@ -5,11 +5,12 @@ import { journal } from './journal'
 import { openPanelFor, runMenuAction } from './menu-actions'
 import { getSecret, hasSecret, keyAccount, setSecret } from './secrets'
 import { getSettings, saveSettings, type Settings } from './settings'
+import { getModes } from './modes'
 import { getSnapshot, update } from './state'
 import { dragBy, hidePanel } from './windows'
 import { IPC, type MenuActionId, type PanelView } from '../shared/luna'
 import { findProvider } from '../shared/providers'
-import { isOneOf } from '../shared/types'
+import { VIEW_MODES, isOneOf } from '../shared/types'
 
 /** Допустимые значения из интерфейса: всё остальное из IPC отбрасываем. */
 const PANEL_VIEWS = ['menu', 'input', 'memory', 'settings'] as const satisfies readonly PanelView[]
@@ -35,6 +36,10 @@ async function saveFromUI(input: unknown): Promise<Settings & { hasKey: boolean 
   const before = getSettings()
   if (!isRecord(input)) return withKeyFlag(before)
   const { confirmFull, ...patch } = input as Partial<Settings> & { confirmFull?: unknown }
+  // Режим и геометрию окон ведёт главный процесс, из интерфейса их не принимаем.
+  delete (patch as Partial<Settings>).viewMode
+  delete (patch as Partial<Settings>).orbPosition
+  delete (patch as Partial<Settings>).windowBounds
   // Полный доступ включается только с явным подтверждением (спека §6).
   if (patch.accessLevel === 'full' && before.accessLevel !== 'full' && confirmFull !== true) {
     delete patch.accessLevel
@@ -124,6 +129,14 @@ export function registerIpc(): void {
     if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx + dy)) {
       dragBy(dx, dy)
     }
+  })
+  ipcMain.handle(IPC.modeGet, () => getModes().current())
+  ipcMain.on(IPC.modeToggle, () => getModes().toggle())
+  ipcMain.on(IPC.modeSet, (_event, mode: unknown) => {
+    if (isOneOf(VIEW_MODES, mode)) getModes().set(mode)
+  })
+  ipcMain.on(IPC.modeLeaveDone, (_event, mode: unknown) => {
+    if (isOneOf(VIEW_MODES, mode)) getModes().leaveDone(mode)
   })
   ipcMain.on(IPC.stop, () => stopTurn())
   ipcMain.on(IPC.decide, (_event, id: unknown, allow: unknown) => {

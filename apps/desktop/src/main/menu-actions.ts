@@ -3,8 +3,9 @@ import { findFocusedWindow } from './context/screen'
 import { stopTurn } from './chat'
 import { saveSettings } from './settings'
 import { getSnapshot, isPaused, setForeground, setPaused, update } from './state'
-import { hidePanel, isPanelVisible, openMainWindow, showPanel } from './windows'
-import type { MenuActionId, PanelView } from '../shared/luna'
+import { getModes } from './modes'
+import { hidePanel, isPanelVisible, sendTo, showMain, showPanel } from './windows'
+import { IPC, type MenuActionId, type PanelView } from '../shared/luna'
 import { ASSISTANT_MODES } from '../shared/types'
 
 /** Запоминаем активное окно до того, как панель заберёт фокус. */
@@ -17,7 +18,10 @@ export async function openPanelFor(view: PanelView): Promise<void> {
 
 /** Горячая клавиша: открывает ввод или прячет панель. */
 export function toggleInput(): void {
-  if (isPanelVisible()) {
+  if (getModes().current() === 'window') {
+    showMain()
+    sendTo('window', IPC.focusInput)
+  } else if (isPanelVisible()) {
     hidePanel()
   } else {
     void openPanelFor('input')
@@ -53,10 +57,14 @@ export function runMenuAction(id: MenuActionId): void {
       void openPanelFor('memory')
       return
     case 'window':
-      openMainWindow()
+      hidePanel()
+      getModes().set('window')
       return
     case 'settings':
-      void openPanelFor('settings')
+      hidePanel()
+      getModes().set('window')
+      // Окно ещё может не быть показано: сообщение дойдёт до уже загруженного интерфейса.
+      sendTo('window', IPC.openSection, 'settings')
       return
     case 'quit':
       app.quit()

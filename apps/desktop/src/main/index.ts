@@ -5,14 +5,44 @@ import { openMemoryStore } from './chat'
 import { setExcludedApps } from './context/screen'
 import { registerIpc } from './ipc'
 import { toggleInput } from './menu-actions'
+import { ModeController, setModes } from './modes'
 import { keyAccount, migrateLegacySecrets } from './secrets'
-import { loadSettings } from './settings'
-import { initState } from './state'
-import { createOrbWindow, createPanelWindow } from './windows'
+import { loadSettings, saveSettings } from './settings'
+import { initState, update } from './state'
+import {
+  broadcast,
+  createMainWindow,
+  createOrbWindow,
+  createPanelWindow,
+  hideMain,
+  hideOrb,
+  hidePanel,
+  sendTo,
+  setQuitting,
+  showMain,
+  showOrb
+} from './windows'
+import { IPC } from '../shared/luna'
 import { PROVIDERS } from '../shared/providers'
 
 /** Горячая клавиша открытия ввода. В Electron это Option+Space на macOS. */
-const HOTKEY = 'Alt+Space'
+const HOTKEY_INPUT = 'Alt+Space'
+/** Переключение режимов «значок / окно»: Option+Shift+Space. */
+const HOTKEY_MODE = 'Alt+Shift+Space'
+
+/** Создаёт все три окна: значок, панель и скрытое полное окно. */
+function createWindows(): void {
+  const settings = loadSettings()
+  createOrbWindow(settings.orbPosition, (orbPosition) => saveSettings({ orbPosition }))
+  createPanelWindow()
+  createMainWindow({
+    bounds: settings.windowBounds,
+    onCloseRequest: () => modes.set('orb'),
+    onBoundsChanged: (windowBounds) => saveSettings({ windowBounds })
+  })
+}
+
+let modes: ModeController
 
 app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.luna.desktop')
@@ -31,24 +61,54 @@ app.whenReady().then(async () => {
   setExcludedApps(settings.excludedApps)
   initState(settings)
   openMemoryStore(join(app.getPath('userData'), 'memory.sqlite'))
-  registerIpc()
-  createOrbWindow()
-  createPanelWindow()
 
-  const registered = globalShortcut.register(HOTKEY, toggleInput)
-  if (!registered) {
-    console.warn(
-      `Горячая клавиша ${HOTKEY} не зарегистрирована. Проверьте раскладку и занятость сочетания.`
-    )
+  modes = new ModeController(settings.viewMode, {
+    windows: {
+      show: (mode) => (mode === 'orb' ? showOrb() : showMain()),
+      hide: (mode) => {
+        if (mode === 'orb') {
+          hidePanel()
+          hideOrb()
+        } else {
+          hideMain()
+        }
+      },
+      askLeave: (mode) => sendTo(mode, IPC.modeLeave)
+    },
+    persist: (viewMode) => saveSettings({ viewMode }),
+    notify: (mode) => broadcast(IPC.modeChanged, mode),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
+  })
+  setModes(modes)
+  registerIpc()
+  createWindows()
+  if (modes.current() === 'orb') showOrb()
+  else showMain()
+
+  const hotkeyErrors: string[] = []
+  const bind = (accelerator: string, handler: () => void): void => {
+    if (!globalShortcut.register(accelerator, handler)) {
+      hotkeyErrors.push(accelerator)
+      console.warn(
+        `Горячая клавиша ${accelerator} не зарегистрирована. Проверьте раскладку и занятость сочетания.`
+      )
+    }
   }
+  bind(HOTKEY_INPUT, toggleInput)
+  bind(HOTKEY_MODE, () => modes.toggle())
+  if (hotkeyErrors.length > 0) update({ hotkeyErrors })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createOrbWindow()
-      createPanelWindow()
+      createWindows()
+      if (modes.current() === 'orb') showOrb()
+      else showMain()
     }
   })
 })
+
+app.on('before-quit', () => setQuitting(true))
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()

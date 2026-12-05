@@ -15,6 +15,9 @@ export type MemoryLayer = (typeof MEMORY_LAYERS)[number]
 export const MEMORY_SOURCES = ['explicit', 'proposed'] as const
 export type MemorySource = (typeof MEMORY_SOURCES)[number]
 
+export const VIEW_MODES = ['orb', 'window'] as const
+export type ViewMode = (typeof VIEW_MODES)[number]
+
 export const PERSONAS = ['female', 'male'] as const
 export type Persona = (typeof PERSONAS)[number]
 

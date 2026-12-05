@@ -8,7 +8,8 @@ import type {
   MemorySource,
   Persona,
   SearchProviderId,
-  TaskStatus
+  TaskStatus,
+  ViewMode
 } from './types'
 
 /** Состояние значка Луны. */
@@ -95,6 +96,8 @@ export interface LunaSnapshot {
   screenNote: string | null
   /** Действие, которое ждёт решения пользователя, или null. */
   approval: { id: string; description: string } | null
+  /** Сочетания клавиш, которые не удалось зарегистрировать (заняты системой). */
+  hotkeyErrors: string[]
 }
 
 export const IPC = {
@@ -115,7 +118,15 @@ export const IPC = {
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
   convChanged: 'luna:conv-changed',
-  convMessages: 'luna:conv-messages'
+  convMessages: 'luna:conv-messages',
+  modeGet: 'luna:mode-get',
+  modeToggle: 'luna:mode-toggle',
+  modeSet: 'luna:mode-set',
+  modeChanged: 'luna:mode-changed',
+  modeLeave: 'luna:mode-leave',
+  modeLeaveDone: 'luna:mode-leave-done',
+  focusInput: 'luna:focus-input',
+  openSection: 'luna:open-section'
 } as const
 
 /** API, который мост открывает интерфейсу через window.luna. */
@@ -136,4 +147,14 @@ export interface LunaAPI {
   saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>
+  getViewMode(): Promise<ViewMode>
+  toggleViewMode(): void
+  setViewMode(mode: ViewMode): void
+  onViewModeChanged(callback: (mode: ViewMode) => void): () => void
+  /** Главный процесс просит окно доиграть анимацию ухода. */
+  onLeave(callback: () => void): () => void
+  /** Окно сообщает, что анимация ухода закончена. */
+  leaveDone(mode: ViewMode): void
+  onFocusInput(callback: () => void): () => void
+  onOpenSection(callback: (section: string) => void): () => void
 }

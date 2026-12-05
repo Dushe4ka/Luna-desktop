@@ -10,7 +10,8 @@ let snapshot: LunaSnapshot = {
   reply: null,
   screenNote: null,
   approval: null,
-  fullAccess: false
+  fullAccess: false,
+  hotkeyErrors: []
 }
 /** Окно, с которым работал пользователь до вызова Луны. Запоминается при открытии панели. */
 let foreground: FocusedWindow | null = null

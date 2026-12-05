@@ -6,6 +6,7 @@ import {
   type MenuActionId,
   type PanelView
 } from '../shared/luna'
+import type { ViewMode } from '../shared/types'
 
 // Узкий мост: интерфейс получает только перечисленные функции, без прямого доступа к Node.js.
 const luna: LunaAPI = {
@@ -36,7 +37,32 @@ const luna: LunaAPI = {
   saveSettings: (patch) => ipcRenderer.invoke(IPC.settingsSave, patch),
   saveProviderKey: (providerId, value) =>
     ipcRenderer.invoke(IPC.settingsProviderKey, providerId, value),
-  testProvider: () => ipcRenderer.invoke(IPC.settingsTest)
+  testProvider: () => ipcRenderer.invoke(IPC.settingsTest),
+
+  getViewMode: () => ipcRenderer.invoke(IPC.modeGet),
+  toggleViewMode: () => ipcRenderer.send(IPC.modeToggle),
+  setViewMode: (mode: ViewMode) => ipcRenderer.send(IPC.modeSet, mode),
+  onViewModeChanged: (callback) => {
+    const listener = (_event: unknown, mode: ViewMode): void => callback(mode)
+    ipcRenderer.on(IPC.modeChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.modeChanged, listener)
+  },
+  onLeave: (callback) => {
+    const listener = (): void => callback()
+    ipcRenderer.on(IPC.modeLeave, listener)
+    return () => ipcRenderer.removeListener(IPC.modeLeave, listener)
+  },
+  leaveDone: (mode: ViewMode) => ipcRenderer.send(IPC.modeLeaveDone, mode),
+  onFocusInput: (callback) => {
+    const listener = (): void => callback()
+    ipcRenderer.on(IPC.focusInput, listener)
+    return () => ipcRenderer.removeListener(IPC.focusInput, listener)
+  },
+  onOpenSection: (callback) => {
+    const listener = (_event: unknown, section: string): void => callback(section)
+    ipcRenderer.on(IPC.openSection, listener)
+    return () => ipcRenderer.removeListener(IPC.openSection, listener)
+  }
 }
 
 contextBridge.exposeInMainWorld('luna', luna)

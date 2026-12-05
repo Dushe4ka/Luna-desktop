@@ -8,11 +8,13 @@ import {
   ASSISTANT_MODES,
   PERSONAS,
   SEARCH_PROVIDERS,
+  VIEW_MODES,
   isOneOf,
   type AccessLevel,
   type AssistantMode,
   type Persona,
-  type SearchProviderId
+  type SearchProviderId,
+  type ViewMode
 } from '../shared/types'
 
 /**
@@ -38,7 +40,15 @@ export interface Settings {
   allowlist: string[]
   /** Активная беседа (спека §4). null — активной нет. */
   activeConversationId: string | null
+  /** Последний режим: значок или полное окно (спека §3). */
+  viewMode: ViewMode
+  /** Позиция окна значка; null — угол по умолчанию. */
+  orbPosition: { x: number; y: number } | null
+  /** Границы полного окна; null — размер по умолчанию. */
+  windowBounds: { x: number; y: number; width: number; height: number } | null
 }
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'openai',
@@ -52,7 +62,10 @@ export const DEFAULT_SETTINGS: Settings = {
   accessLevel: 'ask',
   persona: 'female',
   allowlist: [],
-  activeConversationId: null
+  activeConversationId: null,
+  viewMode: 'orb',
+  orbPosition: null,
+  windowBounds: null
 }
 
 let filePath = ''
@@ -120,6 +133,18 @@ function sanitize(input: Settings): Settings {
     activeConversationId:
       typeof input.activeConversationId === 'string' && input.activeConversationId.trim()
         ? input.activeConversationId.trim().slice(0, 100)
-        : null
+        : null,
+    viewMode: isOneOf(VIEW_MODES, input.viewMode) ? input.viewMode : DEFAULT_SETTINGS.viewMode,
+    orbPosition:
+      input.orbPosition && isNum(input.orbPosition.x) && isNum(input.orbPosition.y)
+        ? { x: input.orbPosition.x, y: input.orbPosition.y }
+        : null,
+    windowBounds: sanitizeBounds(input.windowBounds)
   }
+}
+
+function sanitizeBounds(b: Settings['windowBounds'] | undefined): Settings['windowBounds'] {
+  if (!b || !isNum(b.x) || !isNum(b.y) || !isNum(b.width) || !isNum(b.height)) return null
+  if (b.width < 1 || b.height < 1) return null
+  return { x: b.x, y: b.y, width: b.width, height: b.height }
 }
