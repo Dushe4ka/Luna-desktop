@@ -4,12 +4,29 @@ import { TASK_STATUSES } from '../../../../shared/types'
 import type { TaskItem } from '../../../../shared/luna'
 import { ConfirmDelete } from '../../components/ConfirmDelete'
 import { Select } from '../../components/Select'
-import { useMemorySnapshot } from '../../state/useMemorySnapshot'
+import { LoadError } from '../../components/LoadError'
+import { reloadMemory, useMemoryState } from '../../state/useMemorySnapshot'
 
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))
 
-/** Задача, которая переехала в другую колонку: её список статусов получит фокус снова. */
+/** Сколько ждём, пока задача переедет в другую колонку; дальше просьба о фокусе снимается. */
+const REFOCUS_MS = 2000
+
+/**
+ * Задача, которая переехала в другую колонку: её список статусов получит фокус снова.
+ * Если смена статуса не удалась или переезда не было, просьба снимается по таймеру,
+ * чтобы фокус не прыгнул позже, при случайном пересоздании карточки.
+ */
 let refocusTask: string | null = null
+let refocusTimer: ReturnType<typeof setTimeout> | undefined
+
+function requestRefocus(id: string): void {
+  refocusTask = id
+  clearTimeout(refocusTimer)
+  refocusTimer = setTimeout(() => {
+    refocusTask = null
+  }, REFOCUS_MS)
+}
 
 function TaskCard({ task }: { task: TaskItem }): ReactElement {
   const labelId = `task-${task.id}`
@@ -18,6 +35,7 @@ function TaskCard({ task }: { task: TaskItem }): ReactElement {
   useEffect(() => {
     if (refocusTask !== task.id) return
     refocusTask = null
+    clearTimeout(refocusTimer)
     selectRef.current?.focus()
   }, [task.id])
 
@@ -38,7 +56,7 @@ function TaskCard({ task }: { task: TaskItem }): ReactElement {
           value={task.status}
           options={STATUS_OPTIONS}
           onChange={(status) => {
-            if ((status === 'done') !== (task.status === 'done')) refocusTask = task.id
+            if ((status === 'done') !== (task.status === 'done')) requestRefocus(task.id)
             window.luna.updateTaskStatus(task.id, status)
           }}
         />
@@ -78,13 +96,14 @@ function Column({
 
 /** Раздел «Задачи»: активные и готовые в две колонки, общие для всех бесед. */
 export function TasksView(): ReactElement {
-  const data = useMemorySnapshot()
+  const { data, failed } = useMemoryState()
   const { active, done } = splitTasks(data?.tasks ?? [])
   return (
     <section className="mv-section" aria-labelledby="mv-section-title">
       <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Задачи
       </h1>
+      {failed && <LoadError text="Не удалось загрузить задачи" onRetry={reloadMemory} />}
       {/* До первого ответа пустых состояний не показываем: «задач нет» мелькало бы зря. */}
       {data && (
         <div className="list-columns">

@@ -3,7 +3,8 @@ import { MEMORY_LAYERS, type MemoryLayer } from '../../../../shared/types'
 import type { MemoryItem } from '../../../../shared/luna'
 import { SOURCE_LABEL } from '../../../../shared/ui/tasks'
 import { ConfirmDelete } from '../../components/ConfirmDelete'
-import { useMemorySnapshot } from '../../state/useMemorySnapshot'
+import { LoadError } from '../../components/LoadError'
+import { reloadMemory, useMemoryState } from '../../state/useMemorySnapshot'
 
 const LAYERS: Record<MemoryLayer, { title: string; empty: string }> = {
   profile: { title: 'Профиль', empty: 'Луна пока ничего не знает о вас' },
@@ -30,13 +31,14 @@ function MemoryRow({ item }: { item: MemoryItem }): ReactElement {
 
 /** Раздел «Память»: три слоя отдельными карточками. */
 export function MemoryView(): ReactElement {
-  const data = useMemorySnapshot()
+  const { data, failed } = useMemoryState()
   const memories = data?.memories ?? []
   return (
     <section className="mv-section" aria-labelledby="mv-section-title">
       <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Память
       </h1>
+      {failed && <LoadError text="Не удалось загрузить память" onRetry={reloadMemory} />}
       {/* До первого ответа пустых состояний не показываем: «пока пусто» мелькало бы зря. */}
       {data && (
         <div className="memory-grid">

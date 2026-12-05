@@ -3,41 +3,12 @@ import type { LunaSnapshot } from '../../../../shared/luna'
 import { filterByTitle, type Section } from '../../../../shared/ui/conversation-groups'
 import { Button, IconButton } from '../../components/Button'
 import { Icon, type IconName } from '../../components/Icon'
+import { LoadError } from '../../components/LoadError'
 import { useConversations } from '../../state/useConversations'
+import { reloadMemory, useMemoryState } from '../../state/useMemorySnapshot'
 import { ConversationList } from './ConversationList'
 
 const ACTIVE_STATUSES = new Set(['active', 'waiting', 'postponed'])
-
-/** Число активных задач; пересчитывается, когда меняется память. */
-function useActiveTaskCount(): number {
-  const [count, setCount] = useState(0)
-
-  useEffect(() => {
-    let alive = true
-    // Номер запроса: ответ на старый запрос не перезаписывает более свежий.
-    let latest = 0
-    const load = (): void => {
-      const request = ++latest
-      window.luna
-        .listMemory()
-        .then((m) => {
-          if (alive && request === latest)
-            setCount(m.tasks.filter((t) => ACTIVE_STATUSES.has(t.status)).length)
-        })
-        .catch(() => {
-          // Память недоступна — счётчик не показываем.
-        })
-    }
-    load()
-    const off = window.luna.onMemoryChanged(load)
-    return () => {
-      alive = false
-      off()
-    }
-  }, [])
-
-  return count
-}
 
 interface NavItemProps {
   icon: IconName
@@ -87,7 +58,8 @@ export function Sidebar({
   snapshot
 }: SidebarProps): ReactElement {
   const conversations = useConversations()
-  const activeTasks = useActiveTaskCount()
+  const memory = useMemoryState()
+  const activeTasks = (memory.data?.tasks ?? []).filter((t) => ACTIVE_STATUSES.has(t.status)).length
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const focusSearch = useRef(false)
@@ -184,6 +156,14 @@ export function Sidebar({
           current={section === 'journal'}
           onClick={() => onSection('journal')}
         />
+        {/* Внутри nav: у боковой панели фиксированная сетка строк. */}
+        {memory.failed && (
+          <LoadError
+            text="Не удалось загрузить задачи"
+            onRetry={reloadMemory}
+            compact={collapsed}
+          />
+        )}
       </nav>
 
       <div className="mv-conversations">

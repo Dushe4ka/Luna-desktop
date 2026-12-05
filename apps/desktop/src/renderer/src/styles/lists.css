@@ -240,3 +240,51 @@
     grid-column: 2;
   }
 }
+
+/* ---------- Не загрузилось ---------- */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.load-error-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--danger);
+  font-size: var(--fs-14);
+  overflow-wrap: anywhere;
+}
+
+.load-error-text svg {
+  flex: none;
+}
+
+/* В боковой панели — без отступа сверху и мельче. */
+.mv-sidebar .load-error {
+  margin-top: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.mv-sidebar .load-error-text {
+  font-size: var(--fs-13);
+}
+
+.load-error.compact {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.load-error.compact .icon-btn {
+  color: var(--danger);
+}
