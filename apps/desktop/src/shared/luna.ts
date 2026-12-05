@@ -44,8 +44,7 @@ export interface SettingsData {
 }
 
 /** Действия из стеклянного меню. */
-export type MenuActionId =
-  'history' | 'text' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
+export type MenuActionId = 'history' | 'text' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
 
 /** Задача и запись памяти для экрана «Память и задачи». */
 export interface TaskItem {
@@ -121,9 +120,7 @@ export interface LunaAPI {
   getSettings(): Promise<SettingsData>
   getTranscript(): Promise<TranscriptItem[]>
   onTranscript(callback: (items: TranscriptItem[]) => void): () => void
-  saveSettings(
-    patch: Partial<SettingsData> & { confirmFull?: boolean }
-  ): Promise<SettingsData>
+  saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>
 }

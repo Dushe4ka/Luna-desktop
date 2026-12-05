@@ -281,9 +281,7 @@ export function SettingsView(): ReactElement {
 
   if (!data) return <div className="menu" />
 
-  const save = async (
-    patch: Partial<SettingsData> & { confirmFull?: boolean }
-  ): Promise<void> => {
+  const save = async (patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<void> => {
     const next = await window.luna.saveSettings(patch)
     setData(next)
     setStatus(next.accessLevel === 'full' ? 'Полный доступ включён' : 'Сохранено')
