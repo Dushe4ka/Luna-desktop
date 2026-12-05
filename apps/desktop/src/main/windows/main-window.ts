@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron'
-import { basePreferences, loadView, whenReady } from './common'
+import { basePreferences, loadView, onceRendered } from './common'
+import type { ShowGate } from './gate'
 
 export interface MainBounds {
   x: number
@@ -21,6 +22,7 @@ const BOUNDS_DEBOUNCE_MS = 500
 
 let mainWindow: BrowserWindow | null = null
 let quitting = false
+let gate: ShowGate | null = null
 
 /** Включается на before-quit: тогда закрытие окна не перехватываем. */
 export function setQuitting(value: boolean): void {
@@ -52,6 +54,11 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   })
   mainWindow = win
   loadView(win, 'main')
+  gate = onceRendered(win, () => {
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
 
   let timer: ReturnType<typeof setTimeout> | null = null
   const scheduleBounds = (): void => {
@@ -74,6 +81,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   win.on('closed', () => {
     if (timer) clearTimeout(timer)
     mainWindow = null
+    gate = null
   })
   return win
 }
@@ -82,18 +90,22 @@ export function getMainWindow(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
 }
 
-/** Показывает и фокусирует полное окно. */
+/** Показывает и фокусирует полное окно (после загрузки страницы, если она ещё грузится). */
 export function showMain(): void {
-  const win = getMainWindow()
-  if (!win) return
-  if (win.isMinimized()) win.restore()
-  whenReady(win, () => {
-    win.show()
-    win.focus()
-  })
+  gate?.request(true)
 }
 
+/** Прячет полное окно: и видимое, и свёрнутое; из полноэкранного режима сначала выходит. */
 export function hideMain(): void {
+  gate?.request(false)
   const win = getMainWindow()
-  if (win?.isVisible()) win.hide()
+  if (!win) return
+  if (win.isFullScreen()) {
+    win.once('leave-full-screen', () => {
+      if (!gate?.isWanted() && !win.isDestroyed()) win.hide()
+    })
+    win.setFullScreen(false)
+    return
+  }
+  win.hide()
 }

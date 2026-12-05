@@ -77,4 +77,12 @@ describe('ModeController', () => {
     c.set('orb')
     expect(log).toEqual([])
   })
+  it('isTransitioning: true между set и завершением', () => {
+    const { c } = setup('orb')
+    expect(c.isTransitioning()).toBe(false)
+    c.toggle()
+    expect(c.isTransitioning()).toBe(true)
+    c.leaveDone('orb')
+    expect(c.isTransitioning()).toBe(false)
+  })
 })

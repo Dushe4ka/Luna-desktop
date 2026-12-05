@@ -48,6 +48,9 @@ export interface Settings {
   windowBounds: { x: number; y: number; width: number; height: number } | null
 }
 
+/** Разумный предел размера окна из файла настроек. */
+const MAX_WINDOW_SIZE = 10000
+
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -96,7 +99,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
 }
 
 /** Проверяем значения из интерфейса: лишнего не пропускаем. */
-function sanitize(input: Settings): Settings {
+export function sanitize(input: Settings): Settings {
   return {
     provider: PROVIDERS.some((p) => p.id === input.provider)
       ? input.provider
@@ -146,5 +149,6 @@ function sanitize(input: Settings): Settings {
 function sanitizeBounds(b: Settings['windowBounds'] | undefined): Settings['windowBounds'] {
   if (!b || !isNum(b.x) || !isNum(b.y) || !isNum(b.width) || !isNum(b.height)) return null
   if (b.width < 1 || b.height < 1) return null
-  return { x: b.x, y: b.y, width: b.width, height: b.height }
+  const clamp = (v: number): number => Math.min(MAX_WINDOW_SIZE, Math.round(v))
+  return { x: Math.round(b.x), y: Math.round(b.y), width: clamp(b.width), height: clamp(b.height) }
 }

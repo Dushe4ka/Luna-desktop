@@ -7,7 +7,7 @@ import { registerIpc } from './ipc'
 import { toggleInput } from './menu-actions'
 import { ModeController, setModes } from './modes'
 import { keyAccount, migrateLegacySecrets } from './secrets'
-import { loadSettings, saveSettings } from './settings'
+import { getSettings, loadSettings, saveSettings } from './settings'
 import { initState, update } from './state'
 import {
   broadcast,
@@ -32,12 +32,16 @@ const HOTKEY_MODE = 'Alt+Shift+Space'
 
 /** Создаёт все три окна: значок, панель и скрытое полное окно. */
 function createWindows(): void {
-  const settings = loadSettings()
+  const settings = getSettings()
   createOrbWindow(settings.orbPosition, (orbPosition) => saveSettings({ orbPosition }))
   createPanelWindow()
   createMainWindow({
     bounds: settings.windowBounds,
-    onCloseRequest: () => modes.set('orb'),
+    onCloseRequest: () => {
+      // В режиме значка окно скрыто: красная кнопка просто прячет его (например, из свёрнутого).
+      if (modes.current() === 'orb' && !modes.isTransitioning()) hideMain()
+      else modes.set('orb')
+    },
     onBoundsChanged: (windowBounds) => saveSettings({ windowBounds })
   })
 }

@@ -31,7 +31,12 @@ export function toggleInput(): void {
 export function runMenuAction(id: MenuActionId): void {
   switch (id) {
     case 'text':
-      void openPanelFor('input')
+      if (getModes().current() === 'window') {
+        showMain()
+        sendTo('window', IPC.focusInput)
+      } else {
+        void openPanelFor('input')
+      }
       return
     case 'mode': {
       const mode = getSnapshot().mode
@@ -54,7 +59,12 @@ export function runMenuAction(id: MenuActionId): void {
       return
     }
     case 'history':
-      void openPanelFor('memory')
+      if (getModes().current() === 'window') {
+        showMain()
+        sendTo('window', IPC.openSection, 'memory')
+      } else {
+        void openPanelFor('memory')
+      }
       return
     case 'window':
       hidePanel()

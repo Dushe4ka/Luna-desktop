@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
+import { ShowGate } from './gate'
 
 export type WindowView = 'orb' | 'panel' | 'main'
 
@@ -43,10 +44,20 @@ export function makeOverlayWindow(width: number, height: number): BrowserWindow 
   return win
 }
 
-/** Выполняет действие сразу, а если страница ещё грузится — после ready-to-show (без мигания). */
-export function whenReady(win: BrowserWindow, action: () => void): void {
-  if (win.webContents.isLoading()) win.once('ready-to-show', action)
-  else action()
+/**
+ * Привязывает показ окна к загрузке страницы: apply вызывается, когда окно нужно видимым
+ * и страница готова (в том числе после перезагрузки). Скрытие отменяет отложенный показ.
+ */
+export function onceRendered(win: BrowserWindow, apply: () => void): ShowGate {
+  const gate = new ShowGate(
+    () => {
+      if (!win.isDestroyed()) apply()
+    },
+    win.webContents.getURL() !== '' && !win.webContents.isLoading()
+  )
+  win.webContents.on('did-start-loading', () => gate.loadStarted())
+  win.webContents.on('did-finish-load', () => gate.loadFinished())
+  return gate
 }
 
 export function allWindows(): BrowserWindow[] {

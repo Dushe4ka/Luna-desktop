@@ -48,6 +48,11 @@ export class ModeController {
     this.deps.windows.askLeave(from)
   }
 
+  /** Идёт ли сейчас переход между режимами (ждём окно или таймер). */
+  isTransitioning(): boolean {
+    return this.transition !== null
+  }
+
   leaveDone(from: ViewMode): void {
     if (this.transition?.from === from) this.finish(from)
   }
