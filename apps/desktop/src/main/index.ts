@@ -22,13 +22,9 @@ import {
   showMain,
   showOrb
 } from './windows'
+import { HOTKEY_INPUT, HOTKEY_MODE } from '../shared/hotkeys'
 import { IPC } from '../shared/luna'
 import { PROVIDERS } from '../shared/providers'
-
-/** Горячая клавиша открытия ввода. В Electron это Option+Space на macOS. */
-const HOTKEY_INPUT = 'Alt+Space'
-/** Переключение режимов «значок / окно»: Option+Shift+Space. */
-const HOTKEY_MODE = 'Alt+Shift+Space'
 
 /** Создаёт все три окна: значок, панель и скрытое полное окно. */
 function createWindows(): void {

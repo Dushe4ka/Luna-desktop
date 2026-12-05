@@ -6,6 +6,7 @@ import './styles/forms.css'
 import './styles/main.css'
 import './styles/chat.css'
 import './styles/lists.css'
+import './styles/settings.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

@@ -124,6 +124,14 @@
   overflow-wrap: anywhere;
 }
 
+.field-error {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--danger);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 :where(body:not(.overlay)) :where(input:not([type='checkbox'], [type='radio']), textarea, select) {
   width: 100%;
   min-width: 0;

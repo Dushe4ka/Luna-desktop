@@ -21,6 +21,7 @@ function TaskCard({ task }: { task: TaskItem }): ReactElement {
       </div>
       <div className="list-card-tools">
         <Select
+          aria-label="Статус задачи"
           aria-describedby={labelId}
           value={task.status}
           options={STATUS_OPTIONS}

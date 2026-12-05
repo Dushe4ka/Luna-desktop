@@ -5,8 +5,10 @@ export interface SelectProps<T extends string> {
   value: T
   options: { value: T; label: string }[]
   onChange(value: T): void
-  /** Подпись над списком. Без неё список кладут в Field или подписывают снаружи. */
+  /** Видимая подпись над списком. Без неё список кладут в Field или передают aria-label. */
   label?: string
+  /** Имя для чтения с экрана, когда видимой подписи нет. */
+  'aria-label'?: string
   id?: string
   disabled?: boolean
   'aria-describedby'?: string

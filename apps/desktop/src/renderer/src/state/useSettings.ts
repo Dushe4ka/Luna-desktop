@@ -3,11 +3,14 @@ import type { SettingsData } from '../../../shared/luna'
 
 export type SettingsPatch = Partial<SettingsData> & { confirmFull?: boolean }
 
+export type SaveSettings = (patch: SettingsPatch) => Promise<void>
+
 /**
- * Настройки и функция сохранения. Сохранение возвращает настройки после проверки
- * главным процессом — их и показываем. Ошибка сохранения уходит вызывающему.
+ * Настройки, функция сохранения и перечитывания. Сохранение возвращает настройки после
+ * проверки главным процессом — их и показываем. Ошибка сохранения уходит вызывающему.
+ * Перечитывание нужно, когда настройки поменялись в обход saveSettings (ключ в Keychain).
  */
-export function useSettings(): [SettingsData | null, (patch: SettingsPatch) => Promise<void>] {
+export function useSettings(): [SettingsData | null, SaveSettings, () => Promise<void>] {
   const [data, setData] = useState<SettingsData | null>(null)
 
   useEffect(() => {
@@ -29,5 +32,9 @@ export function useSettings(): [SettingsData | null, (patch: SettingsPatch) => P
     setData(await window.luna.saveSettings(patch))
   }, [])
 
-  return [data, save]
+  const reload = useCallback(async (): Promise<void> => {
+    setData(await window.luna.getSettings())
+  }, [])
+
+  return [data, save, reload]
 }

@@ -14,7 +14,7 @@ import { useTheme } from '../../state/useTheme'
 import { ChatView } from './ChatView'
 import { JournalView } from './JournalView'
 import { MemoryView } from './MemoryView'
-import { SettingsView } from './SettingsView'
+import { SettingsView } from './settings/SettingsView'
 import { Sidebar } from './Sidebar'
 import { TasksView } from './TasksView'
 
@@ -51,7 +51,7 @@ export default function MainView(): ReactElement {
   const [section, setSection] = useState<Section>('chat')
   const [phase, setPhase] = useState<Phase>('idle')
   const leaveReported = useRef(false)
-  const [settings] = useSettings()
+  const [settings, saveSettings, reloadSettings] = useSettings()
   const snapshot = useSnapshot()
   useTheme(settings)
 
@@ -116,7 +116,14 @@ export default function MainView(): ReactElement {
         {section === 'tasks' && <TasksView />}
         {section === 'memory' && <MemoryView />}
         {section === 'journal' && <JournalView />}
-        {section === 'settings' && <SettingsView />}
+        {section === 'settings' && (
+          <SettingsView
+            settings={settings}
+            save={saveSettings}
+            reload={reloadSettings}
+            snapshot={snapshot}
+          />
+        )}
       </main>
     </div>
   )
