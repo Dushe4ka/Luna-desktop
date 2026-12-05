@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { LunaSnapshot, MessageItem } from '../../../shared/luna'
-import { MemoryView, Reply, SettingsView } from './PanelView'
+import { MemoryView, SettingsView } from './PanelView'
+import { Reply } from './Reply'
 
 type Nav = 'chat' | 'memory' | 'settings'
 

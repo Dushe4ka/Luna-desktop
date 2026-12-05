@@ -4,11 +4,13 @@
 import type {
   AccessLevel,
   AssistantMode,
+  Density,
   MemoryLayer,
   MemorySource,
   Persona,
   SearchProviderId,
   TaskStatus,
+  Theme,
   ViewMode
 } from './types'
 
@@ -74,6 +76,10 @@ export interface SettingsData {
   accessLevel: AccessLevel
   persona: Persona
   allowlist: string[]
+  theme: Theme
+  /** Фон «Созвездия» включён. */
+  background: boolean
+  density: Density
   /** Ключ сохранён для выбранного провайдера. */
   hasKey: boolean
 }

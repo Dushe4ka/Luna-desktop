@@ -1,0 +1,207 @@
+/*
+ * Кнопки, поля и карточка подтверждения (спека §7 «Формы»): высота 40, радиус 12,
+ * подпись над полем, кольцо фокуса 2 px, disabled — прозрачность 0.45 без смены размера.
+ * Правила для голых input/textarea/select обёрнуты в :where(body:not(.overlay)): нулевая
+ * специфичность и никакого влияния на старую панель, пока она не перейдёт на токены.
+ */
+
+/* ---------- Кнопки ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:not(:disabled):hover {
+  background: var(--surface-strong);
+  border-color: color-mix(in srgb, var(--border), var(--text) 20%);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.btn-ghost:not(:disabled):hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.btn-danger:not(:disabled):hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.icon-btn-32 {
+  width: 32px;
+  height: 32px;
+}
+
+.icon-btn:not(:disabled):hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ---------- Поля ---------- */
+:where(body:not(.overlay)) .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field-label {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.field-hint {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:where(body:not(.overlay)) :where(input:not([type='checkbox'], [type='radio']), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-14);
+  transition: border-color var(--dur) var(--ease);
+}
+
+:where(body:not(.overlay)) :where(textarea) {
+  height: auto;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+:where(body:not(.overlay)) :where(input, textarea)::placeholder {
+  color: var(--text-3);
+}
+
+:where(body:not(.overlay)) :where(input, textarea, select):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--border), var(--text) 25%);
+}
+
+:where(body:not(.overlay)) :where(input, textarea, select):focus-visible {
+  border-color: var(--focus);
+}
+
+:where(body:not(.overlay)) :where(input, textarea, select):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Свой шевронный значок вместо системного: два градиента цвета --text-2. */
+.select {
+  appearance: none;
+  padding-right: var(--space-8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-2) 50%),
+    linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 50%,
+    calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+/* ---------- Карточка подтверждения ---------- */
+.approval-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: var(--radius-l);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-1);
+}
+
+.approval-card-text {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.approval-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

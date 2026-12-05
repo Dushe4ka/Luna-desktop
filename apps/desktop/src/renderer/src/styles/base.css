@@ -1,0 +1,88 @@
+/*
+ * База для всех окон. Окна значка и панели прозрачные: у них на body класс overlay
+ * (ставит main.tsx по ?view=), и правила полного окна их не задевают.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: var(--fs-14) / 1.5 var(--font);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Старые значок и панель свёрстаны под размер и интерлиньяж браузера по умолчанию:
+   сохраняем их, пока эти окна не перейдут на токены (задача 11). */
+body.overlay {
+  background: transparent;
+  font-size: var(--fs-16);
+  line-height: normal;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Скроллбары полного окна: тонкие, цвета границы. В прозрачных окнах остаются системные. */
+body:not(.overlay) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+body:not(.overlay) ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body:not(.overlay) ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--border) padding-box;
+}
+
+body:not(.overlay) ::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3) padding-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Блок кода в ответе Луны (Reply). Остальная разметка ответа — в стилях ленты. */
+.reply-body .reply-code {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font: var(--fs-13) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.reply-body .reply-code code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}

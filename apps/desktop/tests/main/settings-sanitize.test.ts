@@ -38,3 +38,24 @@ describe('sanitize: режим и геометрия окон', () => {
     expect(make({ windowBounds: { x: 0, y: 0, width: 5 } }).windowBounds).toBeNull()
   })
 })
+
+describe('sanitize: внешний вид', () => {
+  it('по умолчанию — системная тема, фон включён, плотность средняя', () => {
+    const s = make({})
+    expect(s.theme).toBe('system')
+    expect(s.background).toBe(true)
+    expect(s.density).toBe('medium')
+  })
+  it('принимает известные значения', () => {
+    const s = make({ theme: 'light', background: false, density: 'high' })
+    expect(s.theme).toBe('light')
+    expect(s.background).toBe(false)
+    expect(s.density).toBe('high')
+  })
+  it('мусор заменяется значениями по умолчанию', () => {
+    const s = make({ theme: 'neon', background: 'нет', density: 9 })
+    expect(s.theme).toBe('system')
+    expect(s.background).toBe(true)
+    expect(s.density).toBe('medium')
+  })
+})
