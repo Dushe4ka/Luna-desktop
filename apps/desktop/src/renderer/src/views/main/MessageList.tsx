@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactElement } from 'react'
 import type { LunaSnapshot, MessageItem } from '../../../../shared/luna'
-import { isNearBottom } from '../../../../shared/ui/chat'
+import { isNearBottom, isTextEntry } from '../../../../shared/ui/chat'
 import { ApprovalCard } from '../../components/ApprovalCard'
 import { Icon } from '../../components/Icon'
 import { Reply } from '../../components/Reply'
@@ -11,6 +11,8 @@ export interface MessageListProps {
   pending: boolean
   /** Текст текущего хода; пустой — Луна ещё думает. */
   reply: string | null
+  /** Ответ из состояния Луны, которого нет в беседе (пауза, ошибка вне базы). */
+  resting: { text: string; error: boolean } | null
   /** Заметка хода («Прочитано: …») под текущим или последним ответом; null — строки нет. */
   screenNote: string | null
   approval: LunaSnapshot['approval']
@@ -22,6 +24,7 @@ export function MessageList({
   messages,
   pending,
   reply,
+  resting,
   screenNote,
   approval,
   onDecide
@@ -33,10 +36,10 @@ export function MessageList({
   useLayoutEffect(() => {
     const feed = feedRef.current
     if (feed && stickRef.current) feed.scrollTop = feed.scrollHeight
-  }, [messages, pending, reply, screenNote, approval])
+  }, [messages, pending, reply, resting, screenNote, approval])
 
   const last = messages.at(-1)
-  const noteAfterLast = screenNote && !pending && last?.role === 'assistant'
+  const noteAfterLast = screenNote && !pending && !resting && last?.role === 'assistant'
 
   return (
     <div
@@ -53,6 +56,14 @@ export function MessageList({
             {noteAfterLast && m === last && <ScreenNote text={screenNote} />}
           </li>
         ))}
+        {resting && (
+          <li className="chat-row assistant" aria-live="polite">
+            <Message
+              message={{ ...RESTING, kind: resting.error ? 'error' : 'text', text: resting.text }}
+            />
+            {screenNote && <ScreenNote text={screenNote} />}
+          </li>
+        )}
         {pending && (
           <li className="chat-row assistant" aria-live="polite">
             <div className="bubble glass luna">
@@ -71,13 +82,22 @@ export function MessageList({
         )}
         {approval && (
           <li className="chat-row approval">
-            <ApprovalCard approval={approval} onDecide={onDecide} />
+            {/* Печатающий в поле ввода не должен решить подтверждение нажатием Enter. */}
+            <ApprovalCard
+              key={approval.id}
+              approval={approval}
+              onDecide={onDecide}
+              autoFocus={!isTextEntry(document.activeElement as HTMLElement | null)}
+            />
           </li>
         )}
       </ol>
     </div>
   )
 }
+
+/** Заготовка сообщения для ответа вне беседы: id и время для него не нужны. */
+const RESTING: MessageItem = { id: 0, role: 'assistant', kind: 'text', text: '', createdAt: '' }
 
 function Message({ message }: { message: MessageItem }): ReactElement {
   if (message.role === 'user') return <div className="bubble glass user">{message.text}</div>

@@ -27,6 +27,12 @@
   --radius-s: 8px;
   --radius: 12px;
   --radius-l: 18px;
+  --radius-pill: 999px;
+
+  /* Чат: ширина ленты, пузыря и матовое стекло подложек. */
+  --chat-max: 760px;
+  --bubble-max: min(82%, 620px);
+  --glass-blur: blur(14px) saturate(1.2);
 
   --control-h: 40px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);

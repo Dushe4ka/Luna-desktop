@@ -4,9 +4,15 @@ import {
   ACCESS_BADGE,
   NEAR_BOTTOM_PX,
   composerRows,
+  exampleAction,
   isBusy,
   isNearBottom,
-  showsPendingTurn
+  isTextEntry,
+  isTurnHere,
+  restingReply,
+  showsPendingTurn,
+  trackTurn,
+  type TurnTracking
 } from '../../src/shared/ui/chat'
 
 const msg = (
@@ -70,5 +76,82 @@ describe('лента чата', () => {
     expect(ACCESS_BADGE.allowlist.label).toBe('По списку')
     expect(ACCESS_BADGE.full).toEqual({ label: 'Полный доступ', danger: true })
     expect(ACCESS_BADGE.ask.danger).toBe(false)
+  })
+})
+
+describe('ход и беседа', () => {
+  const idle: TurnTracking = { busy: false, conversation: null }
+
+  it('беседа хода фиксируется при переходе «покой → ход»', () => {
+    const started = trackTurn(idle, true, 'a')
+    expect(started).toEqual({ busy: true, conversation: 'a' })
+    // Переключились на другую беседу во время хода — беседа хода не меняется.
+    expect(trackTurn(started, true, 'b')).toBe(started)
+    const ended = trackTurn(started, false, 'b')
+    expect(ended).toEqual({ busy: false, conversation: 'a' })
+    expect(trackTurn(ended, false, 'c')).toBe(ended)
+  })
+
+  it('беседа, созданная запросом, подхватывается, если её не было на старте', () => {
+    const started = trackTurn(idle, true, null)
+    expect(trackTurn(started, true, 'new')).toEqual({ busy: true, conversation: 'new' })
+  })
+
+  it('ход относится к беседе на экране только при совпадении', () => {
+    expect(isTurnHere({ busy: true, conversation: 'a' }, 'a')).toBe(true)
+    expect(isTurnHere({ busy: true, conversation: 'a' }, 'b')).toBe(false)
+    expect(isTurnHere({ busy: true, conversation: null }, null)).toBe(true)
+  })
+})
+
+describe('ответ вне беседы', () => {
+  const stored = [msg(1, 'user'), { ...msg(2, 'assistant'), text: 'готово' }]
+
+  it('ошибка или пауза, которых нет в беседе, — пузырь ошибки', () => {
+    expect(restingReply('error', 'Нет сети', stored, true)).toEqual({
+      text: 'Нет сети',
+      error: true
+    })
+    expect(restingReply('paused', 'Луна на паузе.', [], false)).toEqual({
+      text: 'Луна на паузе.',
+      error: true
+    })
+  })
+
+  it('ответ хода этой беседы, не записанный в базу, — обычный пузырь', () => {
+    expect(restingReply('idle', 'частичный', stored, true)).toEqual({
+      text: 'частичный',
+      error: false
+    })
+    expect(restingReply('idle', 'частичный', stored, false)).toBeNull()
+  })
+
+  it('уже записанный ответ, пустой ответ и идущий ход — ничего', () => {
+    expect(restingReply('idle', 'готово', stored, true)).toBeNull()
+    expect(restingReply('error', 'готово', stored, true)).toBeNull()
+    expect(restingReply('idle', '', stored, true)).toBeNull()
+    expect(restingReply('idle', null, stored, true)).toBeNull()
+    expect(restingReply('thinking', 'x', stored, true)).toBeNull()
+  })
+})
+
+describe('мелочи поля ввода', () => {
+  it('поле ввода в фокусе — подтверждение фокус не забирает', () => {
+    expect(isTextEntry({ tagName: 'TEXTAREA', isContentEditable: false })).toBe(true)
+    expect(isTextEntry({ tagName: 'INPUT', isContentEditable: false })).toBe(true)
+    expect(isTextEntry({ tagName: 'DIV', isContentEditable: true })).toBe(true)
+    expect(isTextEntry({ tagName: 'BUTTON', isContentEditable: false })).toBe(false)
+    expect(isTextEntry(null)).toBe(false)
+  })
+
+  it('пример с «…» вставляется в поле, остальные отправляются', () => {
+    expect(exampleAction('Что у меня на экране?')).toEqual({
+      type: 'send',
+      text: 'Что у меня на экране?'
+    })
+    expect(exampleAction('Найди в интернете свежие новости о …')).toEqual({
+      type: 'insert',
+      text: 'Найди в интернете свежие новости о '
+    })
   })
 })

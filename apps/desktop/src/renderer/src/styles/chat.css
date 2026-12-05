@@ -26,8 +26,8 @@
   border: 1px solid var(--border);
   background: var(--bubble-luna);
   box-shadow: var(--shadow-1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 /* ---------- Лента ---------- */
@@ -41,7 +41,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 760px;
+  max-width: var(--chat-max);
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -64,7 +64,7 @@
 }
 
 .bubble {
-  max-width: min(82%, 620px);
+  max-width: var(--bubble-max);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-l);
   font-size: var(--fs-14);
@@ -91,12 +91,12 @@
   align-items: flex-start;
   gap: var(--space-2);
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-  border-left: 3px solid var(--danger);
+  border-left: var(--space-1) solid var(--danger);
 }
 
 .bubble.error svg {
   flex: none;
-  margin-top: 1px;
+  height: 1.55em;
   color: var(--danger);
 }
 
@@ -121,7 +121,7 @@
 }
 
 .chat-note {
-  max-width: min(82%, 620px);
+  max-width: var(--bubble-max);
   margin: 0;
   padding-inline: var(--space-2);
   color: var(--text-3);
@@ -131,22 +131,22 @@
 
 /* Карточка подтверждения в ленте — тоже стекло. */
 .chat-row.approval .approval-card {
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 /* «Думает»: три точки цвета ИИ. При «уменьшить движение» — неподвижны. */
 .typing {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   height: 1.55em;
   padding-inline: var(--space-1);
 }
 
 .typing i {
-  width: 6px;
-  height: 6px;
+  width: var(--space-2);
+  height: var(--space-2);
   border-radius: 50%;
   background: var(--ai);
   opacity: 0.85;
@@ -170,7 +170,7 @@
   }
   35% {
     opacity: 1;
-    transform: translateY(-3px);
+    transform: translateY(calc(var(--space-1) * -1));
   }
 }
 
@@ -238,7 +238,7 @@
   display: grid;
   gap: var(--space-2);
   width: 100%;
-  max-width: calc(760px + 2 * var(--space-5));
+  max-width: calc(var(--chat-max) + 2 * var(--space-5));
   margin: 0 auto;
   padding: 0 var(--space-5) var(--space-5);
 }
@@ -253,8 +253,9 @@
 }
 
 .composer-badge {
-  padding: 2px var(--space-2);
-  border-radius: 999px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  line-height: var(--space-5);
   color: var(--text-2);
   font-weight: 500;
   box-shadow: none;
@@ -289,13 +290,13 @@
 .composer-input {
   flex: 1;
   min-width: 0;
-  padding: 10px 0;
+  padding: var(--space-2) 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text);
   font-size: var(--fs-14);
-  line-height: 20px;
+  line-height: var(--space-6);
   resize: none;
   overflow-y: hidden;
 }

@@ -47,3 +47,60 @@ export const ACCESS_BADGE: Record<AccessLevel, { label: string; danger: boolean 
   allowlist: { label: 'По списку', danger: false },
   full: { label: 'Полный доступ', danger: true }
 }
+
+/** Беседа, в которой идёт (или шёл последний) ход. */
+export interface TurnTracking {
+  busy: boolean
+  conversation: string | null
+}
+
+/**
+ * Беседа хода фиксируется при переходе «покой → ход» и не меняется при переключении бесед.
+ * Если на старте беседы не было (запрос её создаёт), подхватывается первая появившаяся.
+ * Возвращает тот же объект, если ничего не изменилось.
+ */
+export function trackTurn(
+  prev: TurnTracking,
+  busy: boolean,
+  activeId: string | null
+): TurnTracking {
+  if (busy && !prev.busy) return { busy: true, conversation: activeId }
+  if (busy && prev.conversation === null && activeId !== null)
+    return { busy: true, conversation: activeId }
+  if (!busy && prev.busy) return { busy: false, conversation: prev.conversation }
+  return prev
+}
+
+/** Ход (текущий или последний) относится к беседе на экране. */
+export function isTurnHere(turn: TurnTracking, activeId: string | null): boolean {
+  return turn.conversation === activeId
+}
+
+/**
+ * Ответ из состояния Луны, которого нет в беседе: пауза, ошибка вне базы, ответ хода,
+ * не записанный в базу. Ошибка и пауза видны в любой беседе, прочее — только в беседе хода.
+ */
+export function restingReply(
+  state: OrbState | null,
+  reply: string | null,
+  messages: MessageItem[],
+  turnHere: boolean
+): { text: string; error: boolean } | null {
+  if (isBusy(state) || !reply) return null
+  const lastLuna = messages.findLast((m) => m.role === 'assistant')
+  if (lastLuna?.text === reply) return null
+  const error = state === 'error' || state === 'paused'
+  if (!error && !turnHere) return null
+  return { text: reply, error }
+}
+
+/** Элемент — поле для текста: пока в нём фокус, карточка подтверждения фокус не забирает. */
+export function isTextEntry(el: { tagName: string; isContentEditable: boolean } | null): boolean {
+  if (!el) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
+}
+
+/** Пример с «…» на конце — заготовка: вставляется в поле ввода, а не отправляется. */
+export function exampleAction(text: string): { type: 'send' | 'insert'; text: string } {
+  return text.endsWith('…') ? { type: 'insert', text: text.slice(0, -1) } : { type: 'send', text }
+}

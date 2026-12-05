@@ -1,10 +1,19 @@
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import type { LunaSnapshot, SettingsData } from '../../../../shared/luna'
-import { ACCESS_BADGE, isBusy, showsPendingTurn } from '../../../../shared/ui/chat'
+import {
+  ACCESS_BADGE,
+  exampleAction,
+  isBusy,
+  isTurnHere,
+  restingReply,
+  showsPendingTurn,
+  trackTurn,
+  type TurnTracking
+} from '../../../../shared/ui/chat'
 import { ConstellationBackground } from '../../components/ConstellationBackground'
 import { useConversations } from '../../state/useConversations'
 import { useMessages } from '../../state/useMessages'
-import { Composer } from './Composer'
+import { Composer, type ComposerHandle } from './Composer'
 import { EmptyChat } from './EmptyChat'
 import { MessageList } from './MessageList'
 
@@ -23,37 +32,45 @@ const decide = (id: string, allow: boolean): void => window.luna.decide(id, allo
 export function ChatView({ snapshot, settings }: ChatViewProps): ReactElement {
   const messages = useMessages()
   const { activeId } = useConversations()
-  // Элемент области в состоянии: фон получает уже смонтированную цель для курсора.
-  const [area, setArea] = useState<HTMLElement | null>(null)
+  const composerRef = useRef<ComposerHandle>(null)
 
   const state = snapshot?.state ?? null
   const busy = isBusy(state)
-  const pending = showsPendingTurn(state, messages)
 
-  // Заметка хода относится к беседе, где шёл ход: в другой беседе её не показываем.
-  const [turnConversation, setTurnConversation] = useState<string | null>(null)
-  if (busy && turnConversation !== activeId) setTurnConversation(activeId)
-  const screenNote = turnConversation === activeId ? (snapshot?.screenNote ?? null) : null
+  // Ход принадлежит беседе, где начался: в других беседах его пузырь и заметка не видны.
+  const [turn, setTurn] = useState<TurnTracking>({ busy: false, conversation: null })
+  const nextTurn = trackTurn(turn, busy, activeId)
+  if (nextTurn !== turn) setTurn(nextTurn)
+  const here = isTurnHere(nextTurn, activeId)
 
+  const pending = here && showsPendingTurn(state, messages)
+  const resting = restingReply(state, snapshot?.reply ?? null, messages, here)
+  const screenNote = here ? (snapshot?.screenNote ?? null) : null
   const approval = snapshot?.approval ?? null
-  const empty = messages.length === 0 && !pending && !approval
+  const empty = messages.length === 0 && !pending && !resting && !approval
   const badge = settings ? ACCESS_BADGE[settings.accessLevel] : null
 
+  const pickExample = (text: string): void => {
+    const action = exampleAction(text)
+    if (action.type === 'send') submit(action.text)
+    else composerRef.current?.insert(action.text)
+  }
+
   return (
-    <section className="chat" ref={setArea} aria-label="Чат">
+    <section className="chat" aria-label="Чат">
       <ConstellationBackground
         density={settings?.density ?? 'medium'}
         enabled={settings?.background ?? false}
-        pointerTarget={area}
       />
       {empty ? (
-        <EmptyChat onPick={submit} />
+        <EmptyChat onPick={pickExample} />
       ) : (
         <MessageList
           key={activeId ?? ''}
           messages={messages}
           pending={pending}
           reply={snapshot?.reply ?? null}
+          resting={resting}
           screenNote={screenNote}
           approval={approval}
           onDecide={decide}
@@ -68,7 +85,13 @@ export function ChatView({ snapshot, settings }: ChatViewProps): ReactElement {
             {settings.model && <span className="composer-model">{settings.model}</span>}
           </div>
         )}
-        <Composer busy={busy} onSubmit={submit} onStop={() => window.luna.stop()} autoFocus />
+        <Composer
+          ref={composerRef}
+          busy={busy}
+          onSubmit={submit}
+          onStop={() => window.luna.stop()}
+          autoFocus
+        />
       </div>
     </section>
   )

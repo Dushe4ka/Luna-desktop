@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
+import { IPC } from '../../src/shared/luna'
 
 // База не открывается: запуск не падает, Луна отвечает без сохранения бесед и памяти.
 vi.mock('electron', () => ({ app: { quit: vi.fn() } }))
-vi.mock('../../src/main/windows', () => ({ allWindows: () => [] }))
+const sent = vi.hoisted(() => [] as unknown[][])
+vi.mock('../../src/main/windows', () => ({
+  allWindows: () => [{ webContents: { send: (...args: unknown[]) => sent.push(args) } }]
+}))
 vi.mock('../../src/main/journal', () => ({ journal: vi.fn() }))
 vi.mock('../../src/main/secrets', () => ({
   getSecret: vi.fn(async () => null),
@@ -44,7 +48,8 @@ vi.mock('../../src/main/agent', () => ({
   toolSpecs: () => []
 }))
 
-const { getConversations, getStore, openMemoryStore, submit } = await import('../../src/main/chat')
+const { getConversations, getFallbackMessages, getStore, openMemoryStore, submit } =
+  await import('../../src/main/chat')
 const { getSnapshot } = await import('../../src/main/state')
 
 describe('База недоступна', () => {
@@ -71,5 +76,29 @@ describe('База недоступна', () => {
     await submit('второй')
     expect(seen[1]).toHaveLength(2)
     expect(getSnapshot().screenNote).toBeNull()
+  })
+
+  it('без базы лента сеанса хранит вопросы, ответы и ошибки и рассылается в окна', async () => {
+    const view = (): [string, string, string][] =>
+      getFallbackMessages().map((m) => [m.role, m.kind, m.text])
+    const before = getFallbackMessages().length
+    runTurn.mockImplementationOnce(async () => 'ответ')
+    await submit('вопрос')
+    expect(view().slice(before)).toEqual([
+      ['user', 'text', 'вопрос'],
+      ['assistant', 'text', 'ответ']
+    ])
+    runTurn.mockImplementationOnce(async () => {
+      throw new Error('boom')
+    })
+    await submit('ещё')
+    const tail = view().slice(before + 2)
+    expect(tail[0]).toEqual(['user', 'text', 'ещё'])
+    expect(tail[1]?.[0]).toBe('assistant')
+    expect(tail[1]?.[1]).toBe('error')
+    const ids = getFallbackMessages().map((m) => m.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const last = sent.filter(([channel]) => channel === IPC.convMessages).at(-1)
+    expect(last?.[1]).toEqual(getFallbackMessages())
   })
 })

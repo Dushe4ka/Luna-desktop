@@ -60,6 +60,9 @@ export default function MainView(): ReactElement {
   const [manual, setManual] = useState<{ narrow: boolean; collapsed: boolean } | null>(null)
   const collapsed = manual && manual.narrow === narrow ? manual.collapsed : narrow
 
+  // ⌥Space в режиме окна: из другого раздела — в «Чат»; фокус ставит поле ввода чата.
+  useEffect(() => window.luna.onFocusInput(() => setSection('chat')), [])
+
   useEffect(
     () =>
       window.luna.onOpenSection((next) => {

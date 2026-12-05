@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { getConversations } from '../chat'
+import { getConversations, getFallbackMessages } from '../chat'
 import {
   IPC,
   type ConversationItem,
@@ -63,8 +63,9 @@ export function registerConversationsIpc(): void {
     safeHandle(
       (): MessageItem[] => {
         const svc = getConversations()
-        const id = svc?.activeId()
-        if (!svc || !id) return []
+        if (!svc) return getFallbackMessages()
+        const id = svc.activeId()
+        if (!id) return []
         return svc.messages(id).map((m) => ({
           id: m.id,
           role: m.role,

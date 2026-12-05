@@ -46,6 +46,10 @@ let conversations: ConversationService | null = null
 /** Без базы диалог живёт только в памяти процесса (спека §9). */
 const fallbackHistory: ChatMessage[] = []
 let fallbackSummary = ''
+/** Без базы лента полного окна живёт до конца сеанса здесь (вопросы, ответы и ошибки). */
+const fallbackView: MessageItem[] = []
+const FALLBACK_VIEW_LIMIT = 500
+let fallbackViewId = 0
 /** Предупреждение «не сохраняются» показываем один раз. */
 let fallbackNoted = false
 /** Идёт ли сейчас сжатие истории: второе параллельное сжатие сделало бы лишнюю сводку. */
@@ -84,6 +88,24 @@ export function getStore(): MemoryStore | null {
 
 export function getConversations(): ConversationService | null {
   return conversations
+}
+
+/** Сообщения ленты без базы — для запроса окна при открытии. */
+export function getFallbackMessages(): MessageItem[] {
+  return fallbackView
+}
+
+/** Без базы: дописывает сообщение в ленту сеанса и рассылает её во все окна. */
+function addFallbackMessage(
+  role: MessageItem['role'],
+  text: string,
+  kind: MessageItem['kind']
+): void {
+  if (conversations) return
+  fallbackView.push({ id: ++fallbackViewId, role, kind, text, createdAt: new Date().toISOString() })
+  fallbackView.splice(0, Math.max(0, fallbackView.length - FALLBACK_VIEW_LIMIT))
+  const messages = [...fallbackView]
+  for (const win of allWindows()) win.webContents.send(IPC.convMessages, messages)
 }
 
 /** Рассылает во все окна список бесед и сообщения активной беседы. */
@@ -309,6 +331,7 @@ export async function submit(text: string): Promise<void> {
       dbFailed(error)
     }
   }
+  addFallbackMessage('user', trimmed, 'text')
   if (svc) {
     try {
       conv = svc.ensureForRequest(trimmed)
@@ -325,7 +348,9 @@ export async function submit(text: string): Promise<void> {
   if ('error' in got) {
     // Ход не начался: снимаем его и показываем ошибку в беседе, как обычный ответ.
     if (activeTurn === controller) activeTurn = null
+    // Сначала сообщение в беседу, потом состояние: пузырь ошибки не мигает.
     writeDb((service, id) => service.addReply(id, got.error, 'error'))
+    addFallbackMessage('assistant', got.error, 'error')
     update({
       state: 'error',
       reply: got.error,
@@ -406,6 +431,7 @@ export async function submit(text: string): Promise<void> {
     // Остановленный ход ответа не пишет: вопрос остаётся, поздний ответ в беседу не попадает.
     if (!controller.signal.aborted) {
       writeDb((service, id) => service.addReply(id, reply))
+      addFallbackMessage('assistant', reply, 'text')
       if (notes.includes(DB_FAILED_NOTE)) showNotes()
     }
     if (activeTurn === controller) {
@@ -417,8 +443,10 @@ export async function submit(text: string): Promise<void> {
     if (activeTurn === controller) activeTurn = null
     const message = friendlyError(error)
     if (message && !controller.signal.aborted) {
-      update({ state: 'error', reply: message })
+      // Сначала сообщение в беседу, потом состояние: пузырь ошибки не мигает.
       writeDb((service, id) => service.addReply(id, message, 'error'))
+      addFallbackMessage('assistant', message, 'error')
+      update({ state: 'error', reply: message })
       if (notes.includes(DB_FAILED_NOTE)) showNotes()
     }
   }
