@@ -1,6 +1,8 @@
 import { BrowserWindow, screen } from 'electron'
 import { loadView, makeOverlayWindow, onceRendered } from './common'
 import type { ShowGate } from './gate'
+import { screenSide } from './side'
+import type { ModeOrigin } from '../../shared/luna'
 
 /** Видимый размер значка. */
 export const ORB_VISUAL = 64
@@ -82,6 +84,13 @@ export function getOrbWindow(): BrowserWindow | null {
 
 export function getOrbBounds(): Electron.Rectangle | null {
   return orbWindow?.getBounds() ?? null
+}
+
+/** Сторона экрана, где стоит значок. Без окна значка — правая (там его место по умолчанию). */
+export function orbSide(): ModeOrigin {
+  const bounds = getOrbBounds()
+  if (!bounds) return 'right'
+  return screenSide(bounds, screen.getDisplayMatching(bounds).workArea)
 }
 
 export function showOrb(): void {

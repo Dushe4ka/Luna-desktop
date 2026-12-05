@@ -1,4 +1,3 @@
-import './assets/main.css'
 import '@fontsource-variable/inter/wght.css'
 import './styles/tokens.css'
 import './styles/base.css'
@@ -7,6 +6,8 @@ import './styles/main.css'
 import './styles/chat.css'
 import './styles/lists.css'
 import './styles/settings.css'
+import './styles/orb.css'
+import './styles/panel.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

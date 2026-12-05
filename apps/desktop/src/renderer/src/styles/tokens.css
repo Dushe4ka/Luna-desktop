@@ -65,6 +65,16 @@
   --star-line: rgb(192 204 228 / 0.45);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.24);
   --shadow-2: 0 12px 40px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+  /* Значок: светлое ядро и тёмный край — виден и на светлом, и на тёмном рабочем столе. */
+  --orb-core-1: #ffffff;
+  --orb-core-2: #cfe9ff;
+  --orb-core-3: #6d7fd6;
+  --orb-core-4: #2a2466;
+  --orb-glow: rgb(143 200 255 / 0.5);
+  --orb-shade: rgb(20 12 60 / 0.55);
+  --orb-rim: rgb(255 255 255 / 0.28);
+  /* Полный доступ: свой цвет контура и точки, не путается с ошибкой. */
+  --full-access: #f472b6;
 }
 
 /* Рассвет: бледно-сиреневое небо, акцент того же голубого тона, затемнённый для контраста. */
@@ -92,6 +102,14 @@
   --star-line: rgb(92 84 190 / 0.28);
   --shadow-1: 0 1px 2px rgb(40 30 90 / 0.08), 0 4px 12px rgb(40 30 90 / 0.08);
   --shadow-2: 0 12px 40px rgb(40 30 90 / 0.14), 0 2px 6px rgb(40 30 90 / 0.08);
+  --orb-core-1: #ffffff;
+  --orb-core-2: #dfe7fb;
+  --orb-core-3: #5a6cd0;
+  --orb-core-4: #2b2a7a;
+  --orb-glow: rgb(31 95 174 / 0.4);
+  --orb-shade: rgb(30 20 90 / 0.45);
+  --orb-rim: rgb(255 255 255 / 0.6);
+  --full-access: #c0307a;
 }
 
 @media (prefers-reduced-motion: reduce) {

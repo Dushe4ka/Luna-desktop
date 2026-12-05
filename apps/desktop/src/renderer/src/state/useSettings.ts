@@ -9,12 +9,17 @@ export type SaveSettings = (patch: SettingsPatch) => Promise<void>
  * Настройки, функция сохранения и перечитывания. Сохранение возвращает настройки после
  * проверки главным процессом — их и показываем. Ошибка сохранения уходит вызывающему.
  * Перечитывание нужно, когда настройки поменялись в обход saveSettings (ключ в Keychain).
+ * Подписка на рассылку главного процесса держит настройки одинаковыми во всех окнах.
  */
 export function useSettings(): [SettingsData | null, SaveSettings, () => Promise<void>] {
   const [data, setData] = useState<SettingsData | null>(null)
 
   useEffect(() => {
     let active = true
+    // Сохранение в любом окне приходит сюда же: тема, фон и плотность меняются сразу.
+    const off = window.luna.onSettingsChanged((next) => {
+      if (active) setData(next)
+    })
     window.luna
       .getSettings()
       .then((next) => {
@@ -25,6 +30,7 @@ export function useSettings(): [SettingsData | null, SaveSettings, () => Promise
       })
     return () => {
       active = false
+      off()
     }
   }, [])
 

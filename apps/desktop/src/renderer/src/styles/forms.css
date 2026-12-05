@@ -1,8 +1,8 @@
 /*
  * Кнопки, поля и карточка подтверждения (спека §7 «Формы»): высота 40, радиус 12,
  * подпись над полем, кольцо фокуса 2 px, disabled — прозрачность 0.45 без смены размера.
- * Правила для голых input/textarea/select обёрнуты в :where(body:not(.overlay)): нулевая
- * специфичность и никакого влияния на старую панель, пока она не перейдёт на токены.
+ * Правила для голых input/textarea/select обёрнуты в :where(): нулевая специфичность,
+ * любой класс компонента их перекрывает.
  */
 
 /* ---------- Кнопки ---------- */
@@ -102,7 +102,7 @@
 }
 
 /* ---------- Поля ---------- */
-:where(body:not(.overlay)) .field {
+.field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -132,7 +132,7 @@
   overflow-wrap: anywhere;
 }
 
-:where(body:not(.overlay)) :where(input:not([type='checkbox'], [type='radio']), textarea, select) {
+:where(input:not([type='checkbox'], [type='radio']), textarea, select) {
   width: 100%;
   min-width: 0;
   height: var(--control-h);
@@ -145,7 +145,7 @@
   transition: border-color var(--dur) var(--ease);
 }
 
-:where(body:not(.overlay)) :where(textarea) {
+:where(textarea) {
   height: auto;
   min-height: var(--control-h);
   padding: var(--space-2) var(--space-3);
@@ -153,19 +153,19 @@
   resize: vertical;
 }
 
-:where(body:not(.overlay)) :where(input, textarea)::placeholder {
+:where(input, textarea)::placeholder {
   color: var(--text-3);
 }
 
-:where(body:not(.overlay)) :where(input, textarea, select):hover:not(:disabled) {
+:where(input, textarea, select):hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--border), var(--text) 25%);
 }
 
-:where(body:not(.overlay)) :where(input, textarea, select):focus-visible {
+:where(input, textarea, select):focus-visible {
   border-color: var(--focus);
 }
 
-:where(body:not(.overlay)) :where(input, textarea, select):disabled {
+:where(input, textarea, select):disabled {
   opacity: 0.45;
   cursor: default;
 }

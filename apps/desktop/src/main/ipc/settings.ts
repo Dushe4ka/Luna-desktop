@@ -6,6 +6,7 @@ import { getSecret, hasSecret, keyAccount, setSecret } from '../secrets'
 import { getSettings, saveSettings, type Settings } from '../settings'
 import { stripUiPatch } from './settings-patch'
 import { update } from '../state'
+import { broadcast } from '../windows'
 import { IPC } from '../../shared/luna'
 import { findProvider } from '../../shared/providers'
 
@@ -66,12 +67,24 @@ async function testProvider(): Promise<{ ok: boolean; message: string }> {
   }
 }
 
+/** Рассылает настройки всем окнам: тема, фон и плотность меняются везде сразу. */
+export async function publishSettings(): Promise<void> {
+  broadcast(IPC.settingsChanged, await withKeyFlag(getSettings()))
+}
+
 /** Настройки, ключи провайдеров и проверка подключения. */
 export function registerSettingsIpc(): void {
   ipcMain.handle(IPC.settingsGet, () => withKeyFlag(getSettings()))
-  ipcMain.handle(IPC.settingsSave, (_event, input: unknown) => saveFromUI(input))
-  ipcMain.handle(IPC.settingsProviderKey, (_event, providerId: unknown, value: unknown) =>
-    saveProviderKey(providerId, value)
-  )
+  ipcMain.handle(IPC.settingsSave, async (_event, input: unknown) => {
+    const saved = await saveFromUI(input)
+    broadcast(IPC.settingsChanged, saved)
+    return saved
+  })
+  ipcMain.handle(IPC.settingsProviderKey, async (_event, providerId: unknown, value: unknown) => {
+    const ok = await saveProviderKey(providerId, value)
+    // Признак «ключ сохранён» виден в настройках любого окна.
+    if (ok) await publishSettings()
+    return ok
+  })
   ipcMain.handle(IPC.settingsTest, () => testProvider())
 }

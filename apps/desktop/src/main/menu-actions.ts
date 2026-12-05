@@ -4,6 +4,7 @@ import { stopTurn } from './chat'
 import { saveSettings } from './settings'
 import { getSnapshot, isPaused, setForeground, setPaused, update } from './state'
 import { getModes } from './modes'
+import { publishSettings } from './ipc/settings'
 import { hidePanel, isPanelVisible, sendTo, showMain, showPanel } from './windows'
 import { IPC, type MenuActionId, type PanelView } from '../shared/luna'
 import { ASSISTANT_MODES } from '../shared/types'
@@ -43,6 +44,9 @@ export function runMenuAction(id: MenuActionId): void {
       const next = ASSISTANT_MODES[(ASSISTANT_MODES.indexOf(mode) + 1) % ASSISTANT_MODES.length]
       saveSettings({ mode: next })
       update({ mode: next })
+      publishSettings().catch(() => {
+        // Окна перечитают настройки при следующем сохранении; режим уже в состоянии значка.
+      })
       return
     }
     case 'pause': {

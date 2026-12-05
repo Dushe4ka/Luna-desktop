@@ -15,6 +15,15 @@
   transform-origin: 50% 50%;
 }
 
+/* Вход растёт со стороны экрана, где был значок. */
+.main-view.from-left {
+  transform-origin: 0% 50%;
+}
+
+.main-view.from-right {
+  transform-origin: 100% 50%;
+}
+
 .main-view.collapsed {
   --sidebar-w: 64px;
 }
@@ -231,7 +240,7 @@
   color: var(--danger);
 }
 
-:where(body:not(.overlay)) .mv-conv-rename {
+.mv-conv-rename {
   height: 36px;
   font-size: var(--fs-13);
 }

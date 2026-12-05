@@ -6,7 +6,9 @@ import {
   type LunaSnapshot,
   type MenuActionId,
   type MessageItem,
-  type PanelView
+  type ModeOrigin,
+  type PanelView,
+  type SettingsData
 } from '../shared/luna'
 import type { ViewMode } from '../shared/types'
 
@@ -61,6 +63,11 @@ const luna: LunaAPI = {
   },
   getSettings: () => ipcRenderer.invoke(IPC.settingsGet),
   saveSettings: (patch) => ipcRenderer.invoke(IPC.settingsSave, patch),
+  onSettingsChanged: (callback) => {
+    const listener = (_event: unknown, settings: SettingsData): void => callback(settings)
+    ipcRenderer.on(IPC.settingsChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.settingsChanged, listener)
+  },
   saveProviderKey: (providerId, value) =>
     ipcRenderer.invoke(IPC.settingsProviderKey, providerId, value),
   testProvider: () => ipcRenderer.invoke(IPC.settingsTest),
@@ -69,7 +76,8 @@ const luna: LunaAPI = {
   toggleViewMode: () => ipcRenderer.send(IPC.modeToggle),
   setViewMode: (mode: ViewMode) => ipcRenderer.send(IPC.modeSet, mode),
   onViewModeChanged: (callback) => {
-    const listener = (_event: unknown, mode: ViewMode): void => callback(mode)
+    const listener = (_event: unknown, mode: ViewMode, origin: ModeOrigin): void =>
+      callback(mode, origin === 'left' ? 'left' : 'right')
     ipcRenderer.on(IPC.modeChanged, listener)
     return () => ipcRenderer.removeListener(IPC.modeChanged, listener)
   },

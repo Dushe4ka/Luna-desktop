@@ -17,6 +17,7 @@ import {
   hideMain,
   hideOrb,
   hidePanel,
+  orbSide,
   sendTo,
   setQuitting,
   showMain,
@@ -76,7 +77,8 @@ app.whenReady().then(async () => {
       askLeave: (mode) => sendTo(mode, IPC.modeLeave)
     },
     persist: (viewMode) => saveSettings({ viewMode }),
-    notify: (mode) => broadcast(IPC.modeChanged, mode),
+    // Вместе с режимом — сторона экрана, где был значок: оттуда растёт полное окно.
+    notify: (mode) => broadcast(IPC.modeChanged, mode, orbSide()),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
   })

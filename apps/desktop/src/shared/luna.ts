@@ -19,7 +19,10 @@ export type OrbState =
   'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
 
 /** Что показывает панель, которая открывается от значка. */
-export type PanelView = 'menu' | 'input' | 'memory' | 'settings'
+export type PanelView = 'menu' | 'input' | 'memory'
+
+/** Сторона экрана, где был значок: оттуда полное окно появляется при входе. */
+export type ModeOrigin = 'left' | 'right'
 
 /** Беседа в списке полного окна. */
 export interface ConversationItem {
@@ -140,6 +143,7 @@ export const IPC = {
   memoryDelete: 'luna:memory-delete',
   settingsGet: 'luna:settings-get',
   settingsSave: 'luna:settings-save',
+  settingsChanged: 'luna:settings-changed',
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
   convList: 'luna:conv-list',
@@ -193,12 +197,15 @@ export interface LunaAPI {
   onMessages(callback: (messages: MessageItem[]) => void): () => void
   getSettings(): Promise<SettingsData>
   saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
+  /** Настройки сохранены (в любом окне): тема, фон и плотность применяются везде сразу. */
+  onSettingsChanged(callback: (settings: SettingsData) => void): () => void
   saveProviderKey(providerId: string, value: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>
   getViewMode(): Promise<ViewMode>
   toggleViewMode(): void
   setViewMode(mode: ViewMode): void
-  onViewModeChanged(callback: (mode: ViewMode) => void): () => void
+  /** origin — сторона экрана, где был значок (для анимации входа полного окна). */
+  onViewModeChanged(callback: (mode: ViewMode, origin: ModeOrigin) => void): () => void
   /** Главный процесс просит окно доиграть анимацию ухода. */
   onLeave(callback: () => void): () => void
   /** Окно сообщает, что анимация ухода закончена. */

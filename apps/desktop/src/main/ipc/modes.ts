@@ -6,7 +6,7 @@ import { IPC, type MenuActionId, type PanelView } from '../../shared/luna'
 import { VIEW_MODES, isOneOf } from '../../shared/types'
 
 /** Допустимые значения из интерфейса: всё остальное из IPC отбрасываем. */
-const PANEL_VIEWS = ['menu', 'input', 'memory', 'settings'] as const satisfies readonly PanelView[]
+const PANEL_VIEWS = ['menu', 'input', 'memory'] as const satisfies readonly PanelView[]
 const MENU_ACTIONS = [
   'history',
   'text',

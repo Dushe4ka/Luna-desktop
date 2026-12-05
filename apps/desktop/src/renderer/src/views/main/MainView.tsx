@@ -6,8 +6,10 @@ import {
   type AnimationEvent,
   type ReactElement
 } from 'react'
+import type { ModeOrigin } from '../../../../shared/luna'
 import type { Section } from '../../../../shared/ui/conversation-groups'
 import { isOneOf } from '../../../../shared/types'
+import { motionDuration } from '../../state/motion'
 import { useSettings } from '../../state/useSettings'
 import { useSnapshot } from '../../state/useSnapshot'
 import { useTheme } from '../../state/useTheme'
@@ -36,20 +38,14 @@ function subscribeNarrow(callback: () => void): () => void {
 
 const isNarrow = (): boolean => window.matchMedia(NARROW_QUERY).matches
 
-/** Длительность анимаций из токена --dur; при «уменьшить движение» она 0. */
-function motionDuration(): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--dur').trim()
-  const value = parseFloat(raw)
-  if (Number.isNaN(value)) return 0
-  return raw.endsWith('ms') ? value : value * 1000
-}
-
 type Phase = 'idle' | 'entering' | 'leaving'
 
 /** Полное окно: боковая панель и выбранный раздел, анимации входа и ухода. */
 export default function MainView(): ReactElement {
   const [section, setSection] = useState<Section>('chat')
   const [phase, setPhase] = useState<Phase>('idle')
+  // Сторона экрана, где был значок: полное окно растёт оттуда.
+  const [origin, setOrigin] = useState<ModeOrigin>('right')
   const leaveReported = useRef(false)
   const [settings, saveSettings, reloadSettings] = useSettings()
   const snapshot = useSnapshot()
@@ -81,8 +77,10 @@ export default function MainView(): ReactElement {
         window.luna.leaveDone('window')
       }
     })
-    const offMode = window.luna.onViewModeChanged((mode) => {
-      if (mode === 'window') setPhase(motionDuration() === 0 ? 'idle' : 'entering')
+    const offMode = window.luna.onViewModeChanged((mode, from) => {
+      if (mode !== 'window') return
+      setOrigin(from)
+      setPhase(motionDuration() === 0 ? 'idle' : 'entering')
     })
     return () => {
       offLeave()
@@ -100,7 +98,12 @@ export default function MainView(): ReactElement {
     }
   }
 
-  const classes = ['main-view', collapsed && 'collapsed', phase !== 'idle' && phase]
+  const classes = [
+    'main-view',
+    `from-${origin}`,
+    collapsed && 'collapsed',
+    phase !== 'idle' && phase
+  ]
   return (
     <div className={classes.filter(Boolean).join(' ')} onAnimationEnd={onAnimationEnd}>
       <div className="mv-drag" aria-hidden="true" />

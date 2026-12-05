@@ -1,6 +1,6 @@
 /*
  * База для всех окон. Окна значка и панели прозрачные: у них на body класс overlay
- * (ставит main.tsx по ?view=), и правила полного окна их не задевают.
+ * (ставит main.tsx по ?view=); остальное у всех окон общее.
  */
 
 *,
@@ -16,14 +16,14 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Окна — приложение, а не страница: прокручиваются области внутри, текст выделяется там,
+     где он нужен (ответы, поля). */
+  overflow: hidden;
+  user-select: none;
 }
 
-/* Старые значок и панель свёрстаны под размер и интерлиньяж браузера по умолчанию:
-   сохраняем их, пока эти окна не перейдут на токены (задача 11). */
 body.overlay {
   background: transparent;
-  font-size: var(--fs-16);
-  line-height: normal;
 }
 
 button,
@@ -39,23 +39,23 @@ select {
   outline-offset: 2px;
 }
 
-/* Скроллбары полного окна: тонкие, цвета границы. В прозрачных окнах остаются системные. */
-body:not(.overlay) ::-webkit-scrollbar {
+/* Скроллбары: тонкие, цвета границы. */
+::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-body:not(.overlay) ::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {
   background: transparent;
 }
 
-body:not(.overlay) ::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
   background: var(--border) padding-box;
 }
 
-body:not(.overlay) ::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {
   background: var(--text-3) padding-box;
 }
 
@@ -67,7 +67,42 @@ body:not(.overlay) ::-webkit-scrollbar-thumb:hover {
   }
 }
 
-/* Блок кода в ответе Луны (Reply). Остальная разметка ответа — в стилях ленты. */
+/* Ответ Луны (Reply): абзацы, списки, код. В пузыре ленты уточняется в chat.css. */
+.reply-body {
+  display: grid;
+  gap: var(--space-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.reply-body p {
+  margin: 0;
+}
+
+.reply-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reply-list li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.reply-body :not(pre) > code {
+  padding: 0 var(--space-1);
+  border-radius: var(--space-1);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+
+/* Блок кода в ответе Луны. */
 .reply-body .reply-code {
   margin: 0;
   padding: var(--space-3);

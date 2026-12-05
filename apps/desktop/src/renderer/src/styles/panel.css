@@ -1,0 +1,281 @@
+/*
+ * Маленькая панель от значка (окно 320×380): меню, ввод и «Память и задачи».
+ * Карточка почти непрозрачная: размытие под прозрачным окном не работает, а текст должен
+ * читаться на любом рабочем столе. Все цвета — токены темы.
+ */
+
+.panel {
+  height: 100vh;
+  padding: var(--space-2);
+}
+
+.pn-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-1);
+  animation: pn-rise var(--dur) var(--ease);
+}
+
+.pn-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-head b {
+  color: var(--accent);
+  font-weight: 400;
+}
+
+/* ---------- Меню ---------- */
+.pn-sep {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--border);
+}
+
+.pn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(8px);
+  animation: pn-row-in calc(var(--dur) * 1.2) var(--ease) forwards;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.pn-row:hover,
+.pn-row:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.pn-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.pn-row.danger {
+  color: var(--danger);
+}
+
+.pn-row.danger .pn-dot {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.pn-label {
+  flex: 1;
+}
+
+.pn-row kbd {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+}
+
+/* ---------- Ввод ---------- */
+.pn-input {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.pn-input-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pn-eyebrow {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pn-open {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-13);
+}
+
+.pn-screen-note {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  overflow-wrap: anywhere;
+}
+
+.pn-input .approval-card {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  box-shadow: none;
+  font-size: var(--fs-13);
+}
+
+.pn-reply {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-1) 0;
+  font-size: var(--fs-14);
+  user-select: text;
+}
+
+.pn-empty {
+  color: var(--text-3);
+}
+
+.pn-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  transition: border-color var(--dur) var(--ease);
+}
+
+.pn-composer:has(.pn-field:focus-visible) {
+  border-color: var(--focus);
+}
+
+.pn-field {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--space-6);
+  resize: none;
+  overflow-y: hidden;
+  user-select: text;
+}
+
+.pn-field::placeholder {
+  color: var(--text-3);
+}
+
+.pn-btn.send {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pn-btn.send:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  color: var(--accent-ink);
+}
+
+.pn-btn.stop {
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+/* ---------- Память и задачи ---------- */
+.pn-memory {
+  overflow: hidden;
+}
+
+.pn-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 150px;
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-1);
+  overflow: auto;
+  list-style: none;
+  user-select: text;
+}
+
+.pn-list .pn-empty {
+  padding: 0 var(--space-2);
+  font-size: var(--fs-13);
+}
+
+.pn-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: var(--fs-13);
+}
+
+.pn-item-main {
+  min-width: 0;
+  padding-top: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.pn-meta {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.pn-forget:not(:disabled):hover {
+  color: var(--danger);
+}
+
+@keyframes pn-row-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Без движения пункты меню видны сразу, без сдвига. */
+@media (prefers-reduced-motion: reduce) {
+  .pn-row {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}

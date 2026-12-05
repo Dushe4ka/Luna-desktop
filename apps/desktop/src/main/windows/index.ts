@@ -4,7 +4,7 @@ import { getOrbWindow } from './orb'
 import { getMainWindow } from './main-window'
 
 export { allWindows } from './common'
-export { createOrbWindow, dragBy, hideOrb, showOrb } from './orb'
+export { createOrbWindow, dragBy, hideOrb, orbSide, showOrb } from './orb'
 export { createPanelWindow, hidePanel, isPanelVisible, showPanel } from './panel'
 export {
   createMainWindow,
