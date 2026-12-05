@@ -57,12 +57,16 @@ Electron + React + TypeScript (electron-vite). Общее описание пр�
 
 Инструменты лежат в `src/main/agent/tools`: `desktop.ts` (окна, клики, ввод, приложения, AppleScript), `files.ts` (файлы, `fetch_url`, `run_command`), `web.ts` (поиск), `memory.ts` (задачи и память). Типы — в `types.ts`, разбор аргументов — в `args.ts`.
 
-Чтобы добавить инструмент:
+Чтобы добавить инструмент, есть два случая:
 
-1. Написать одно определение `ToolDefinition` (`spec`, `risk`, `parse`, `describe`, `run`) в подходящем файле и добавить его в экспортируемый массив этого файла (`DESKTOP_TOOLS`, `FILE_TOOLS`, `WEB_TOOLS` или `MEMORY_TOOLS`). `risk` — `auto`, `read`, `act` или `send`.
-2. Отдельно подключать ничего не нужно: `registry.ts` собирает `ALL_TOOLS` из этих массивов. Новый файл с инструментами нужно подключить в `ALL_TOOLS` в `registry.ts`.
-3. Если инструмент опасен в каких-то случаях (команды, пути), дополнить `risk.ts`.
-4. Написать тест в `tests/agent/tools`.
+- **В существующий файл** (`desktop.ts`, `files.ts`, `web.ts`, `memory.ts`): написать определение `ToolDefinition` (`spec`, `risk`, `parse`, `describe`, `run`) и добавить его в экспортируемый массив этого файла (`DESKTOP_TOOLS`, `FILE_TOOLS`, `WEB_TOOLS` или `MEMORY_TOOLS`). Больше ничего подключать не нужно: `registry.ts` уже собирает `ALL_TOOLS` из этих массивов.
+- **В новый файл**: экспортировать из него свой массив инструментов и добавить этот массив в `ALL_TOOLS` в `registry.ts`. Без этого инструмент модели не виден.
+
+Дальше в обоих случаях:
+
+1. `risk` — `auto`, `read`, `act` или `send`.
+2. Если инструмент опасен в каких-то случаях (команды, пути), дополнить `risk.ts`.
+3. Написать тест в `tests/agent/tools`.
 
 ## Переменные окружения для разработки
 
