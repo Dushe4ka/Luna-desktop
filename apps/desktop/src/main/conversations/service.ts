@@ -114,7 +114,7 @@ export class ConversationService {
   }
 
   /**
-   * Что отдать в сводку: если обычных реплик после сводки больше 2×keep — все, кроме последних keep.
+   * Что отдать в сводку: если обычных реплик после сводки больше 2×keep — самые старые (не больше 2×keep), без последних keep.
    * Ничего не удаляет; until — id последней из них, его сохраняет setSummary после удачной сводки.
    */
   forCompression(id: string, keep: number): { messages: ChatMessage[]; until: number } | null {
@@ -122,7 +122,8 @@ export class ConversationService {
     if (!conv) return null
     const pending = this.deps.store.textMessagesAfter(id, conv.summarizedUntil)
     if (pending.length <= keep * 2) return null
-    const old = pending.slice(0, pending.length - keep)
+    // Не больше 2×keep самых старых реплик за раз: после череды сбоев сводка не раздувается.
+    const old = pending.slice(0, Math.min(pending.length - keep, keep * 2))
     return { messages: old.map(toChat), until: old[old.length - 1].id }
   }
 

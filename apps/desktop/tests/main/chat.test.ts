@@ -23,6 +23,10 @@ vi.mock('../../src/main/settings', () => ({
   getSettings: () => settings,
   saveSettings: (patch: Partial<typeof settings>) => Object.assign(settings, patch)
 }))
+const screenRead = vi.fn()
+vi.mock('../../src/main/screen-request', () => ({
+  readScreenForRequest: (...args: unknown[]) => screenRead(...args)
+}))
 vi.mock('../../src/main/memory/vault', () => ({ writeVault: vi.fn() }))
 const providerGet = vi.fn()
 vi.mock('../../src/main/provider', () => ({
@@ -57,6 +61,8 @@ describe('chat.submit', () => {
     runTurn.mockReset()
     summarizeHistory.mockReset()
     providerGet.mockReset()
+    screenRead.mockReset()
+    screenRead.mockResolvedValue({ requestContext: '', note: null })
     // Каждый тест — в новой беседе.
     settings.activeConversationId = null
   })
@@ -102,7 +108,7 @@ describe('chat.submit', () => {
     expect(summarizeHistory).toHaveBeenCalledTimes(1)
     finish('сводка')
     await second
-    expect(journal).toHaveBeenCalledWith({ kind: 'summary', detail: 'сжато реплик: 3' })
+    expect(journal).toHaveBeenCalledWith({ kind: 'summary', detail: 'сжато реплик: 2' })
   })
 
   it('успешный ход пишет в беседу вопрос и ответ, история для модели — из беседы', async () => {
@@ -175,5 +181,68 @@ describe('chat.submit', () => {
     stopTurn()
     await pending
     expect(activeMessages()).toEqual([['user', 'долгий вопрос']])
+  })
+
+  it('ответ остановленного хода в беседу не пишется', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    let finish!: (text: string) => void
+    // Ход не слушает сигнал и завершается уже после «Стоп».
+    runTurn.mockImplementation(() => new Promise<string>((r) => (finish = r)))
+    const pending = submit('вопрос')
+    await vi.waitFor(() => expect(runTurn).toHaveBeenCalled())
+    stopTurn()
+    finish('поздний ответ')
+    await pending
+    expect(activeMessages()).toEqual([['user', 'вопрос']])
+  })
+
+  it('сбой записи в базу: ход идёт с историей в памяти и показывает заметку', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const svc = getConversations()!
+    const spy = vi.spyOn(svc, 'addUserMessage').mockImplementation(() => {
+      throw new Error('disk I/O error')
+    })
+    runTurn.mockResolvedValue('ответ')
+    await submit('вопрос')
+    spy.mockRestore()
+    warn.mockRestore()
+    expect(runTurn).toHaveBeenCalledTimes(1)
+    expect(getSnapshot().state).toBe('idle')
+    expect(getSnapshot().screenNote).toContain('Не удалось сохранить беседу')
+    // Ответ в базу не попал: беседа без записей этого хода.
+    expect(activeMessages().some((m) => m[1] === 'ответ')).toBe(false)
+  })
+
+  it('сбой записи ответа: заметка остаётся, ход не падает', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const svc = getConversations()!
+    const spy = vi.spyOn(svc, 'addReply').mockImplementation(() => {
+      throw new Error('disk full')
+    })
+    runTurn.mockResolvedValue('ответ')
+    await submit('вопрос')
+    spy.mockRestore()
+    warn.mockRestore()
+    expect(getSnapshot().state).toBe('idle')
+    expect(getSnapshot().screenNote).toContain('Не удалось сохранить беседу')
+  })
+
+  it('заметка о сбое базы не теряется, когда приходит заметка об экране', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const svc = getConversations()!
+    const spy = vi.spyOn(svc, 'addUserMessage').mockImplementation(() => {
+      throw new Error('locked')
+    })
+    screenRead.mockResolvedValue({ requestContext: '', note: 'Прочитано с экрана: Safari.' })
+    runTurn.mockResolvedValue('ответ')
+    await submit('что на экране')
+    spy.mockRestore()
+    warn.mockRestore()
+    const note = getSnapshot().screenNote ?? ''
+    expect(note).toContain('Не удалось сохранить беседу')
+    expect(note).toContain('Прочитано с экрана: Safari.')
   })
 })

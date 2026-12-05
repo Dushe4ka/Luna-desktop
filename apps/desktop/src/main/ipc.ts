@@ -38,6 +38,7 @@ async function saveFromUI(input: unknown): Promise<Settings & { hasKey: boolean 
   const { confirmFull, ...patch } = input as Partial<Settings> & { confirmFull?: unknown }
   // Режим и геометрию окон ведёт главный процесс, из интерфейса их не принимаем.
   delete (patch as Partial<Settings>).viewMode
+  delete (patch as Partial<Settings>).activeConversationId
   delete (patch as Partial<Settings>).orbPosition
   delete (patch as Partial<Settings>).windowBounds
   // Полный доступ включается только с явным подтверждением (спека §6).

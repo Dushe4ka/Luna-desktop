@@ -111,6 +111,12 @@ describe('ConversationService', () => {
     expect(svc.history(c.id, 24)).toHaveLength(12)
     expect(svc.forCompression(c.id, 4)?.messages).toHaveLength(8)
   })
+  it('в сводку за раз уходит не больше 2×keep самых старых реплик', () => {
+    const c = svc.ensureForRequest('x')
+    for (let i = 0; i < 10; i++) exchange(c.id, `q${i}`, `a${i}`)
+    const pending = svc.forCompression(c.id, 2)
+    expect(pending?.messages.map((m) => m.content)).toEqual(['q0', 'a0', 'q1', 'a1'])
+  })
   it('ошибки не входят в материал для сводки', () => {
     const c = svc.ensureForRequest('x')
     for (let i = 0; i < 3; i++) {

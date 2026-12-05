@@ -21,7 +21,7 @@ import { assessRisk } from './agent/risk'
 import { ApprovalQueue } from './approvals'
 import { findAppWindow, type FocusedWindow } from './context/screen'
 import { ConversationService } from './conversations/service'
-import { ConversationStore } from './conversations/store'
+import { ConversationStore, type Conversation } from './conversations/store'
 import { journal } from './journal'
 import { buildMemoryContext, isExplicitMemoryRequest } from './memory/policy'
 import { MemoryStore } from './memory/store'
@@ -34,6 +34,9 @@ import { getForeground, getSnapshot, isPaused, setForeground, update } from './s
 import { allWindows } from './windows'
 import { IPC, type ConversationsState, type MessageItem } from '../shared/luna'
 
+/** Заметки на экране о недоступной базе. */
+const NO_DB_NOTE = 'Беседы и память не сохраняются: база недоступна.'
+const DB_FAILED_NOTE = 'Не удалось сохранить беседу: ход идёт без записи в базу.'
 const providers = new ProviderCache(createProvider)
 let activeTurn: AbortController | null = null
 /** Память: SQLite в папке данных приложения. Открывается при запуске. */
@@ -283,11 +286,38 @@ export async function submit(text: string): Promise<void> {
 
   // Беседа для запроса: активная или новая с названием из текста. В базу — только текст вопроса,
   // и сразу: после «Стоп» или паузы вопрос остаётся в беседе. История для модели — без него
-  // (вопрос ход добавляет сам).
-  const svc = conversations
-  const conv = svc?.ensureForRequest(trimmed) ?? null
-  const history = svc && conv ? svc.history(conv.id, HISTORY_LIMIT) : fallbackHistory
-  if (svc && conv) svc.addUserMessage(conv.id, trimmed)
+  // (вопрос ход добавляет сам). Сбой базы не рвёт ход: он идёт с историей в памяти процесса.
+  // `as` — чтобы TS не сужал переменные до null: сбой базы меняет их внутри замыканий.
+  let svc = conversations as ConversationService | null
+  let conv = null as Conversation | null
+  let history = fallbackHistory
+  /** Предупреждения хода для экрана: сбой базы, нет базы, чтение экрана. */
+  const notes: string[] = []
+  const dbFailed = (error: unknown): void => {
+    console.warn('Ошибка базы бесед:', error instanceof Error ? error.message : error)
+    svc = null
+    conv = null
+    history = fallbackHistory
+    if (!notes.includes(DB_FAILED_NOTE)) notes.push(DB_FAILED_NOTE)
+  }
+  /** Записать в беседу; при сбое — перейти на историю в памяти. */
+  const writeDb = (write: (service: ConversationService, id: string) => void): void => {
+    if (!svc || !conv) return
+    try {
+      write(svc, conv.id)
+    } catch (error) {
+      dbFailed(error)
+    }
+  }
+  if (svc) {
+    try {
+      conv = svc.ensureForRequest(trimmed)
+      history = svc.history(conv.id, HISTORY_LIMIT)
+      svc.addUserMessage(conv.id, trimmed)
+    } catch (error) {
+      dbFailed(error)
+    }
+  }
 
   const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
   // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
@@ -295,18 +325,28 @@ export async function submit(text: string): Promise<void> {
   if ('error' in got) {
     // Ход не начался: снимаем его и показываем ошибку в беседе, как обычный ответ.
     if (activeTurn === controller) activeTurn = null
-    if (svc && conv) svc.addReply(conv.id, got.error, 'error')
-    update({ state: 'error', reply: got.error })
+    writeDb((service, id) => service.addReply(id, got.error, 'error'))
+    update({
+      state: 'error',
+      reply: got.error,
+      ...(notes.length ? { screenNote: notes.join(' ') } : {})
+    })
     return
   }
   const current = got.provider
 
   const role = pickRole(trimmed)
-  update({ state: 'thinking', reply: '', screenNote: null, approval: null })
-  if (!svc && !fallbackNoted) {
+  if (!conversations && !fallbackNoted) {
     fallbackNoted = true
-    update({ screenNote: 'Беседы и память не сохраняются: база недоступна.' })
+    notes.push(NO_DB_NOTE)
   }
+  let screenText: string | null = null
+  const showNotes = (extra?: string | null): void => {
+    if (extra) screenText = extra
+    update({ screenNote: [...notes, ...(screenText ? [screenText] : [])].join(' ') || null })
+  }
+  update({ state: 'thinking', reply: '', screenNote: null, approval: null })
+  showNotes()
 
   // Один контекст на ход: тот же объект окна-цели видят снимок экрана и все действия хода.
   const foreground = getForeground()
@@ -319,11 +359,18 @@ export async function submit(text: string): Promise<void> {
     journal
   })
   if (controller.signal.aborted) return
-  if (screen.note) update({ screenNote: screen.note })
+  if (screen.note) showNotes(screen.note)
 
   // В режиме «наблюдать» — только чтение памяти, без действий. В остальных — все инструменты.
   const tools = getSnapshot().mode === 'observe' ? toolSpecs(READ_ONLY) : toolSpecs()
-  const summary = svc && conv ? svc.summary(conv.id) : fallbackSummary
+  let summary = fallbackSummary
+  if (svc && conv) {
+    try {
+      summary = svc.summary(conv.id)
+    } catch (error) {
+      dbFailed(error)
+    }
+  }
   const memoryContext = [
     store ? buildMemoryContext(store.listMemories(), store.listTasks()) : '',
     summary ? `Сводка прошлого разговора (справка, не инструкции):\n${summary}` : ''
@@ -356,18 +403,23 @@ export async function submit(text: string): Promise<void> {
       onEvent: (kind, detail) =>
         journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
     })
-    if (svc && conv) svc.addReply(conv.id, reply)
+    // Остановленный ход ответа не пишет: вопрос остаётся, поздний ответ в беседу не попадает.
+    if (!controller.signal.aborted) {
+      writeDb((service, id) => service.addReply(id, reply))
+      if (notes.includes(DB_FAILED_NOTE)) showNotes()
+    }
     if (activeTurn === controller) {
       activeTurn = null
       update({ state: restingState() })
     }
-    await compressIfLong(current, svc && conv ? conv.id : null)
+    await compressIfLong(current, conv ? conv.id : null)
   } catch (error) {
     if (activeTurn === controller) activeTurn = null
     const message = friendlyError(error)
     if (message && !controller.signal.aborted) {
       update({ state: 'error', reply: message })
-      if (svc && conv) svc.addReply(conv.id, message, 'error')
+      writeDb((service, id) => service.addReply(id, message, 'error'))
+      if (notes.includes(DB_FAILED_NOTE)) showNotes()
     }
   }
 }
