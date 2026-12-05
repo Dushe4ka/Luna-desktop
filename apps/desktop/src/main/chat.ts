@@ -45,6 +45,8 @@ let activeTurn: AbortController | null = null
 let store: MemoryStore | null = null
 /** Сводка старой части диалога (задача 4.8). */
 let conversationSummary = ''
+/** Идёт ли сейчас сжатие истории: второе параллельное сжатие удалило бы чужие реплики. */
+let compressing = false
 /** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
 // Состояние после снятия карточки выставляют decide (решение) или тот, кто отменил очередь.
 const approvals = new ApprovalQueue((current) =>
@@ -230,6 +232,10 @@ export async function submit(text: string): Promise<void> {
   // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
   if (controller.signal.aborted) return
   if ('error' in got) {
+    // Ход не начался: снимаем его и показываем ошибку в беседе, как обычный ответ.
+    if (activeTurn === controller) activeTurn = null
+    addToTranscript('user', trimmed)
+    addToTranscript('assistant', got.error)
     update({ state: 'error', reply: got.error })
     return
   }
@@ -306,7 +312,8 @@ export async function submit(text: string): Promise<void> {
 
 /** Если диалог стал длинным, старые реплики уходят в сводку. Ошибка сводки не мешает работе. */
 async function compressIfLong(current: ModelProvider): Promise<void> {
-  if (history.length <= HISTORY_LIMIT * 2) return
+  if (compressing || history.length <= HISTORY_LIMIT * 2) return
+  compressing = true
   const old = history.slice(0, history.length - HISTORY_LIMIT)
   try {
     conversationSummary = await summarizeHistory(current, conversationSummary, old)
@@ -314,6 +321,8 @@ async function compressIfLong(current: ModelProvider): Promise<void> {
     journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
   } catch {
     // Оставляем историю как есть: лучше длиннее, чем потерять реплики.
+  } finally {
+    compressing = false
   }
 }
 

@@ -249,6 +249,31 @@ export function killRunningCommands(): number {
   return count
 }
 
+/** PATH из login-оболочки: берём один раз при первой команде и запоминаем. */
+let loginPath: Promise<string> | null = null
+
+function resolveLoginPath(): Promise<string> {
+  loginPath ??= new Promise((resolve) => {
+    const fallback = process.env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin'
+    execFile(
+      '/bin/zsh',
+      ['-lc', 'print -r -- $PATH'],
+      { env: sanitizeEnv(process.env), timeout: 5000 },
+      (error, stdout) => {
+        // Профиль может что-то печатать: PATH — последняя непустая строка.
+        const path = stdout.trim().split('\n').pop()?.trim()
+        resolve(!error && path ? path : fallback)
+      }
+    )
+  })
+  return loginPath
+}
+
+/** Окружение команды: без секретов, PATH — как в login-оболочке пользователя. */
+async function commandEnv(): Promise<NodeJS.ProcessEnv> {
+  return { ...sanitizeEnv(process.env), PATH: await resolveLoginPath() }
+}
+
 const runCommand: ToolDefinition = {
   spec: {
     name: 'run_command',
@@ -267,15 +292,13 @@ const runCommand: ToolDefinition = {
   risk: 'act',
   parse: (raw) => (str(raw, 'command') ? parsed(raw) : invalid('Пустая команда.')),
   describe: (args) => `Выполнить команду: «${str(args, 'command').slice(0, 200)}»`,
-  run: (args) =>
-    new Promise((resolve) => {
+  run: async (args) => {
+    const env = await commandEnv()
+    return new Promise((resolve) => {
       const command = str(args, 'command')
       const cwd = str(args, 'cwd') ? expandPath(str(args, 'cwd')) : process.env.HOME || '/'
-      const child = spawn('/bin/zsh', ['-lc', command], {
-        cwd,
-        env: sanitizeEnv(process.env),
-        detached: true
-      })
+      // -f: без .zshenv, .zprofile и .zshrc — их переменные (в т.ч. секреты) команде не достаются.
+      const child = spawn('/bin/zsh', ['-f', '-c', command], { cwd, env, detached: true })
       running.add(child)
       let out = ''
       const timer = setTimeout(() => killTree(child), CMD_TIMEOUT_MS)
@@ -292,6 +315,7 @@ const runCommand: ToolDefinition = {
       child.on('error', (error) => done(null, error.message))
       child.on('close', (code) => done(code))
     })
+  }
 }
 
 export const FILE_TOOLS: ToolDefinition[] = [

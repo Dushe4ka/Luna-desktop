@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -50,6 +50,28 @@ describe('run_command', () => {
     expect(r.text).toContain('hi')
     expect(r.text).not.toContain('sk-should-not-leak')
     expect(r.journal).toBe('$ echo hi; printenv LUNA_TEST_API_KEY; exit 3 → код 3')
+  })
+
+  it('не читает профили оболочки: переменная из .zshenv команде не видна', async () => {
+    writeFileSync(join(dir, '.zshenv'), 'export LUNA_TEST_LEAK=1\n')
+    const saved = { HOME: process.env.HOME, ZDOTDIR: process.env.ZDOTDIR }
+    process.env.HOME = dir
+    process.env.ZDOTDIR = dir
+    try {
+      const r = await tool('run_command').run(
+        { command: 'echo "leak=${LUNA_TEST_LEAK:-нет}"; command -v ls' },
+        ctx
+      )
+      expect(r.ok).toBe(true)
+      expect(r.text).toContain('leak=нет')
+      // PATH всё равно рабочий: обычные команды находятся.
+      expect(r.text).toContain('/ls')
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }
   })
 })
 

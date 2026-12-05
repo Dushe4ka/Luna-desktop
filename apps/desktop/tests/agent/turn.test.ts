@@ -184,4 +184,58 @@ describe('runTurn', () => {
       expect(events).toEqual(['tool_invalid'])
     }
   })
+
+  it('исключение в инструменте не роняет ход: модель получает текст ошибки', async () => {
+    const p = scripted([
+      [{ type: 'tool_call', call: { id: 'a', name: 'list_tasks', arguments: '{}' } }],
+      [{ type: 'text', text: 'Задачи сейчас недоступны.' }]
+    ])
+    const results: { name: string; ok: boolean; journal: string }[] = []
+    const broken = {
+      ...toolContext,
+      memory: {
+        ...toolContext.memory,
+        listTasks: () => {
+          throw new Error('база закрыта')
+        }
+      }
+    } as ToolContext
+    const text = await runTurn(
+      options(p, [], {
+        tools: [{ name: 'list_tasks', description: '', parameters: {} }],
+        toolContext: broken,
+        onToolResult: (name, result) =>
+          void results.push({ name, ok: result.ok, journal: result.journal })
+      })
+    )
+    expect(text).toBe('Задачи сейчас недоступны.')
+    const toolMsg = p.seen[1].find((m) => m.role === 'tool')
+    expect(toolMsg?.content).toBe('Не получилось: база закрыта')
+    expect(results).toEqual([{ name: 'list_tasks', ok: false, journal: 'list_tasks: ошибка' }])
+  })
+
+  it('карточка подтверждения называет окно-цель из toolContext (после open_app), а не старое', async () => {
+    const p = scripted([
+      [{ type: 'tool_call', call: { id: 'a', name: 'type_text', arguments: '{"text":"привет"}' } }],
+      [{ type: 'text', text: 'Ок.' }]
+    ])
+    const descriptions: string[] = []
+    const ctx = {
+      ...toolContext,
+      foreground: { app: 'Заметки', windowId: '2', title: '' }
+    } as ToolContext
+    await runTurn(
+      options(p, [], {
+        tools: [{ name: 'type_text', description: '', parameters: {} }],
+        targetApp: 'Finder',
+        toolContext: ctx,
+        canAutoApprove: () => false,
+        requestApproval: async (r) => {
+          descriptions.push(r.description)
+          return false
+        }
+      })
+    )
+    expect(descriptions).toEqual(['Ввести текст «привет» в «Заметки»'])
+  })
 })

@@ -144,7 +144,8 @@ async function handleCall(call: ToolCall, o: TurnOptions): Promise<string> {
     return parsed.error
   }
   const risk = assessRisk(call.name, parsed.args)
-  const base = tool.describe(parsed.args, o.targetApp)
+  // После open_app окно-цель в toolContext уже новое: карточка должна называть его.
+  const base = tool.describe(parsed.args, o.toolContext.foreground?.app ?? o.targetApp)
   const description = risk.dangerous ? `⚠ Опасно (${risk.reason}): ${base}` : base
   // Нужен ли вопрос, решают уровень доступа и риск инструмента (см. access.ts).
   if (o.canAutoApprove(call.name, parsed.args)) {
@@ -162,7 +163,18 @@ async function handleCall(call: ToolCall, o: TurnOptions): Promise<string> {
       return 'Пользователь отклонил действие. Не повторяй его без нового запроса.'
     }
   }
-  const result = await tool.run(parsed.args, o.toolContext)
+  let result: ToolResult
+  try {
+    result = await tool.run(parsed.args, o.toolContext)
+  } catch (error) {
+    // Сбой инструмента не роняет ход: модель узнаёт об ошибке и решает, что делать дальше.
+    const message = error instanceof Error ? error.message : String(error)
+    result = {
+      ok: false,
+      text: `Не получилось: ${message.slice(0, 200)}`,
+      journal: `${call.name}: ошибка`
+    }
+  }
   await o.onToolResult(call.name, result, parsed.args)
   return result.text
 }
