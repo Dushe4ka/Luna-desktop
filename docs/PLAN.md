@@ -1,6 +1,9 @@
 # Luna Desktop — план разработки
 
-Планы отдельных этапов (стабилизация, полное окно) лежат в [superpowers/plans/](superpowers/plans/); спеки — в [superpowers/specs/](superpowers/specs/).
+Планы отдельных этапов лежат в [superpowers/plans/](superpowers/plans/); спеки — в [superpowers/specs/](superpowers/specs/):
+
+- стабилизация этапа 0 — [план](superpowers/plans/2026-11-26-stage0-stabilization.md);
+- полное окно и два режима — [план](superpowers/plans/2026-12-05-full-window-redesign.md), [спека](superpowers/specs/2026-11-26-full-window-redesign-design.md), [чек-лист ручной проверки](superpowers/checklists/2026-12-05-full-window-manual.md).
 
 Основа: [SPEC.md](SPEC.md). Каждая фаза заканчивается проверяемым результатом. Следующая фаза не начинается, пока не выполнены критерии предыдущей.
 
