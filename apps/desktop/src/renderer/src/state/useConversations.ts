@@ -1,7 +1,7 @@
 import type { ConversationsState } from '../../../shared/luna'
 import { useLunaValue } from './useLunaValue'
 
-const EMPTY: ConversationsState = { activeId: null, items: [] }
+const EMPTY: ConversationsState = { activeId: null, items: [], dbUnavailable: false }
 
 /** Список бесед и активная беседа; обновляется по событиям главного процесса. */
 export function useConversations(): ConversationsState {

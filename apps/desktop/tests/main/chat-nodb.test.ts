@@ -48,8 +48,14 @@ vi.mock('../../src/main/agent', () => ({
   toolSpecs: () => []
 }))
 
-const { getConversations, getFallbackMessages, getStore, openMemoryStore, submit } =
-  await import('../../src/main/chat')
+const {
+  getConversations,
+  getFallbackMessages,
+  getStore,
+  isDbUnavailable,
+  openMemoryStore,
+  submit
+} = await import('../../src/main/chat')
 const { getSnapshot } = await import('../../src/main/state')
 
 describe('База недоступна', () => {
@@ -60,6 +66,8 @@ describe('База недоступна', () => {
     warn.mockRestore()
     expect(getStore()).toBeNull()
     expect(getConversations()).toBeNull()
+    // До первого хода окно узнаёт о недоступной базе по этому признаку (спека §9).
+    expect(isDbUnavailable()).toBe(true)
 
     const seen: unknown[][] = []
     runTurn.mockImplementation(

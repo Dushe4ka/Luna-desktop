@@ -45,6 +45,8 @@ export interface MessageItem {
 export interface ConversationsState {
   activeId: string | null
   items: ConversationItem[]
+  /** База не открылась: беседы не сохраняются, создать новую нельзя. */
+  dbUnavailable: boolean
 }
 
 /** Запись журнала для экрана «Журнал». */

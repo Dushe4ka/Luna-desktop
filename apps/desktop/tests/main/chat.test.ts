@@ -50,11 +50,23 @@ vi.mock('../../src/main/agent', () => ({
   toolSpecs: () => []
 }))
 
-const { getConversations, getFallbackMessages, openMemoryStore, stopTurn, submit } =
-  await import('../../src/main/chat')
+const {
+  getConversations,
+  getFallbackMessages,
+  isDbUnavailable,
+  openMemoryStore,
+  stopTurn,
+  submit
+} = await import('../../src/main/chat')
 const { getSnapshot } = await import('../../src/main/state')
 
 openMemoryStore(':memory:')
+
+describe('база бесед', () => {
+  it('открытая база не помечена недоступной', () => {
+    expect(isDbUnavailable()).toBe(false)
+  })
+})
 
 describe('chat.submit', () => {
   beforeEach(() => {

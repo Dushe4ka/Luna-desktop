@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { getConversations, getFallbackMessages } from '../chat'
+import { getConversations, getFallbackMessages, isDbUnavailable } from '../chat'
 import {
   IPC,
   type ConversationItem,
@@ -15,13 +15,14 @@ export function registerConversationsIpc(): void {
     safeHandle(
       (): ConversationsState => {
         const svc = getConversations()
-        if (!svc) return { activeId: null, items: [] }
+        if (!svc) return { activeId: null, items: [], dbUnavailable: isDbUnavailable() }
         return {
+          dbUnavailable: false,
           activeId: svc.activeId(),
           items: svc.list().map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }))
         }
       },
-      () => ({ activeId: null, items: [] })
+      () => ({ activeId: null, items: [], dbUnavailable: false })
     )
   )
   ipcMain.handle(

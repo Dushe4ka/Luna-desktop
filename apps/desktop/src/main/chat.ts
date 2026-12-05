@@ -87,6 +87,11 @@ export function getStore(): MemoryStore | null {
   return store
 }
 
+/** База бесед не открылась (спека §9): сеанс идёт без сохранения. */
+export function isDbUnavailable(): boolean {
+  return conversations === null
+}
+
 export function getConversations(): ConversationService | null {
   return conversations
 }
@@ -116,6 +121,7 @@ function broadcastConversations(): void {
   if (!conversations) return
   const activeId = conversations.activeId()
   const state: ConversationsState = {
+    dbUnavailable: false,
     activeId,
     items: conversations.list().map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }))
   }

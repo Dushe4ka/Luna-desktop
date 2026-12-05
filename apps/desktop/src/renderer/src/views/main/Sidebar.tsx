@@ -72,6 +72,9 @@ export function Sidebar({
     }
   }, [collapsed])
 
+  const noDb = conversations.dbUnavailable
+  const noDbHint = 'База недоступна: беседы не сохраняются'
+
   const newConversation = async (): Promise<void> => {
     const created = await window.luna.createConversation().catch(() => null)
     if (!created) return
@@ -103,7 +106,12 @@ export function Sidebar({
 
       {collapsed ? (
         <div className="mv-sidebar-tools">
-          <IconButton icon="plus" label="Новая беседа" onClick={() => void newConversation()} />
+          <IconButton
+            icon="plus"
+            label={noDb ? `Новая беседа. ${noDbHint}` : 'Новая беседа'}
+            disabled={noDb}
+            onClick={() => void newConversation()}
+          />
           <IconButton
             icon="search"
             label="Поиск по беседам"
@@ -115,9 +123,20 @@ export function Sidebar({
         </div>
       ) : (
         <div className="mv-sidebar-tools">
-          <Button variant="primary" icon="plus" onClick={() => void newConversation()}>
+          <Button
+            variant="primary"
+            icon="plus"
+            disabled={noDb}
+            title={noDb ? noDbHint : undefined}
+            onClick={() => void newConversation()}
+          >
             Новая беседа
           </Button>
+          {noDb && (
+            <p className="mv-db-note" role="status">
+              {noDbHint}
+            </p>
+          )}
           <input
             ref={searchRef}
             type="search"
