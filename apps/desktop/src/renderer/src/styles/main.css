@@ -1,0 +1,386 @@
+/*
+ * Полное окно (спека §5, §7): сетка «боковая панель + раздел», анимации входа и ухода.
+ * Только токены из tokens.css, без литералов цвета.
+ */
+
+.main-view {
+  --sidebar-w: 260px;
+  --titlebar-h: 28px;
+
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  transform-origin: 50% 50%;
+}
+
+/* Вход растёт со стороны экрана, где был значок. */
+.main-view.from-left {
+  transform-origin: 0% 50%;
+}
+
+.main-view.from-right {
+  transform-origin: 100% 50%;
+}
+
+.main-view.collapsed {
+  --sidebar-w: 64px;
+}
+
+/* Полоса под кнопками окна (titleBarStyle: hiddenInset): за неё окно перетаскивается. */
+.mv-drag {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--titlebar-h);
+  -webkit-app-region: drag;
+}
+
+.main-view.entering {
+  animation: mv-enter var(--dur) var(--ease) both;
+}
+
+.main-view.leaving {
+  animation: mv-leave var(--dur) var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes mv-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes mv-leave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ---------- Боковая панель ---------- */
+.mv-sidebar {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: calc(var(--titlebar-h) + var(--space-2)) var(--space-3) var(--space-3);
+  border-right: 1px solid var(--border);
+  background: var(--bg-2);
+}
+
+.mv-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding-left: var(--space-2);
+}
+
+.mv-brand {
+  font-size: var(--fs-16);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.mv-sidebar-tools {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mv-db-note {
+  margin: 0;
+  font-size: var(--fs-13);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.mv-search {
+  -webkit-app-region: no-drag;
+}
+
+.mv-nav,
+.mv-sidebar-foot {
+  display: grid;
+  gap: 2px;
+}
+
+.mv-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.mv-nav-item:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.mv-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+
+.mv-nav-item[aria-current='page'] svg {
+  color: var(--accent);
+}
+
+.mv-nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mv-nav-count {
+  min-width: 22px;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ---------- Беседы ---------- */
+.mv-conversations {
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+  overflow-y: auto;
+}
+
+.mv-conv-group-head:not(:first-child) {
+  margin-top: var(--space-4);
+}
+
+.mv-conv-group-title {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-3);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: 500;
+}
+
+.mv-conv-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+}
+
+.mv-conv {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-s);
+}
+
+.mv-conv:hover,
+.mv-conv:focus-within {
+  background: var(--surface);
+}
+
+.mv-conv.active {
+  background: var(--surface-strong);
+}
+
+.mv-conv-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mv-conv.active .mv-conv-open,
+.mv-conv-open:hover {
+  color: var(--text);
+}
+
+/* Кнопка удаления видна при наведении и фокусе; место под неё не резервируется. */
+.mv-conv-delete {
+  display: none;
+  margin-right: 2px;
+}
+
+.mv-conv:hover .mv-conv-delete,
+.mv-conv:focus-within .mv-conv-delete {
+  display: inline-grid;
+}
+
+.mv-conv-delete:not(:disabled):hover {
+  color: var(--danger);
+}
+
+.mv-conv-renaming {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.mv-conv-rename {
+  height: 36px;
+  font-size: var(--fs-13);
+}
+
+.mv-conv-confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: var(--surface-strong);
+}
+
+.mv-conv-confirm-text {
+  font-size: var(--fs-13);
+  overflow-wrap: anywhere;
+}
+
+.mv-conv-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mv-conv-empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-3);
+  font-size: var(--fs-13);
+}
+
+/* ---------- Низ панели ---------- */
+.mv-sidebar-foot {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.mv-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.mv-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: 5px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.mv-status.full {
+  color: var(--full-access);
+}
+
+.mv-status.full .mv-status-dot {
+  background: var(--full-access);
+}
+
+/* ---------- Свёрнутая панель: только иконки ---------- */
+.main-view.collapsed .mv-sidebar {
+  padding-inline: var(--space-3);
+  justify-items: center;
+}
+
+.main-view.collapsed .mv-sidebar-head {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.main-view.collapsed .mv-brand,
+.main-view.collapsed .mv-nav-label,
+.main-view.collapsed .mv-nav-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.main-view.collapsed .mv-nav-item {
+  justify-content: center;
+  width: var(--control-h);
+  padding: 0;
+}
+
+.main-view.collapsed .mv-nav-item:has(.mv-nav-count) {
+  position: relative;
+}
+
+/* Точка-счётчик задач в свёрнутой панели: число остаётся в подписи кнопки. */
+.main-view.collapsed .mv-nav-item:has(.mv-nav-count)::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.main-view.collapsed .mv-status {
+  justify-content: center;
+  padding: 0;
+}
+
+/* ---------- Раздел ---------- */
+.mv-content {
+  min-width: 0;
+  min-height: 0;
+  padding-top: var(--titlebar-h);
+  overflow: hidden;
+}
+
+.mv-section {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8);
+}
+
+.mv-section-title {
+  margin: 0;
+  font-size: var(--fs-28);
+  font-weight: 600;
+  line-height: 1.2;
+}

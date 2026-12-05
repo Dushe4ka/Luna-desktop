@@ -144,6 +144,11 @@ export class MemoryStore {
     return { tasks: tasks.slice(0, 20), memories: memories.slice(0, 20) }
   }
 
+  /** Соединение с базой: общая memory.sqlite для других хранилищ (беседы). */
+  get database(): DatabaseSync {
+    return this.db
+  }
+
   close(): void {
     this.db.close()
   }

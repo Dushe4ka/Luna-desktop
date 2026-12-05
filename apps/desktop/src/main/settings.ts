@@ -6,13 +6,19 @@ import { PROVIDERS } from '../shared/providers'
 import {
   ACCESS_LEVELS,
   ASSISTANT_MODES,
+  DENSITIES,
   PERSONAS,
   SEARCH_PROVIDERS,
+  THEMES,
+  VIEW_MODES,
   isOneOf,
   type AccessLevel,
   type AssistantMode,
+  type Density,
   type Persona,
-  type SearchProviderId
+  type SearchProviderId,
+  type Theme,
+  type ViewMode
 } from '../shared/types'
 
 /**
@@ -36,7 +42,26 @@ export interface Settings {
   persona: Persona
   /** Записи вида "open_app:Calculator" для уровня «по списку». */
   allowlist: string[]
+  /** Тема оформления (спека §6–7). */
+  theme: Theme
+  /** Фон «Созвездия» за лентой чата включён. */
+  background: boolean
+  /** Плотность звёзд фона. */
+  density: Density
+  /** Активная беседа (спека §4). null — активной нет. */
+  activeConversationId: string | null
+  /** Последний режим: значок или полное окно (спека §3). */
+  viewMode: ViewMode
+  /** Позиция окна значка; null — угол по умолчанию. */
+  orbPosition: { x: number; y: number } | null
+  /** Границы полного окна; null — размер по умолчанию. */
+  windowBounds: { x: number; y: number; width: number; height: number } | null
 }
+
+/** Разумный предел размера окна из файла настроек. */
+const MAX_WINDOW_SIZE = 10000
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'openai',
@@ -49,7 +74,14 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: 'assist',
   accessLevel: 'ask',
   persona: 'female',
-  allowlist: []
+  allowlist: [],
+  theme: 'system',
+  background: true,
+  density: 'medium',
+  activeConversationId: null,
+  viewMode: 'orb',
+  orbPosition: null,
+  windowBounds: null
 }
 
 let filePath = ''
@@ -80,7 +112,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
 }
 
 /** Проверяем значения из интерфейса: лишнего не пропускаем. */
-function sanitize(input: Settings): Settings {
+export function sanitize(input: Settings): Settings {
   return {
     provider: PROVIDERS.some((p) => p.id === input.provider)
       ? input.provider
@@ -113,6 +145,27 @@ function sanitize(input: Settings): Settings {
     allowlist: (Array.isArray(input.allowlist) ? input.allowlist : [])
       .map((a) => String(a).trim().slice(0, 120))
       .filter((a) => /^[a-z_]+:.+$/.test(a))
-      .slice(0, 100)
+      .slice(0, 100),
+    theme: isOneOf(THEMES, input.theme) ? input.theme : DEFAULT_SETTINGS.theme,
+    background:
+      typeof input.background === 'boolean' ? input.background : DEFAULT_SETTINGS.background,
+    density: isOneOf(DENSITIES, input.density) ? input.density : DEFAULT_SETTINGS.density,
+    activeConversationId:
+      typeof input.activeConversationId === 'string' && input.activeConversationId.trim()
+        ? input.activeConversationId.trim().slice(0, 100)
+        : null,
+    viewMode: isOneOf(VIEW_MODES, input.viewMode) ? input.viewMode : DEFAULT_SETTINGS.viewMode,
+    orbPosition:
+      input.orbPosition && isNum(input.orbPosition.x) && isNum(input.orbPosition.y)
+        ? { x: input.orbPosition.x, y: input.orbPosition.y }
+        : null,
+    windowBounds: sanitizeBounds(input.windowBounds)
   }
+}
+
+function sanitizeBounds(b: Settings['windowBounds'] | undefined): Settings['windowBounds'] {
+  if (!b || !isNum(b.x) || !isNum(b.y) || !isNum(b.width) || !isNum(b.height)) return null
+  if (b.width < 1 || b.height < 1) return null
+  const clamp = (v: number): number => Math.min(MAX_WINDOW_SIZE, Math.round(v))
+  return { x: Math.round(b.x), y: Math.round(b.y), width: clamp(b.width), height: clamp(b.height) }
 }

@@ -14,17 +14,19 @@ vi.mock('../../src/main/secrets', () => ({
   getSecret: vi.fn(async () => null),
   keyAccount: (id: string) => id
 }))
+const settings = vi.hoisted(() => ({
+  accessLevel: 'ask',
+  allowlist: [],
+  persona: 'female',
+  searchProvider: 'wikipedia',
+  searxngURL: '',
+  model: 'm',
+  vaultDir: '/nonexistent',
+  activeConversationId: null as string | null
+}))
 vi.mock('../../src/main/settings', () => ({
-  getSettings: () => ({
-    accessLevel: 'ask',
-    allowlist: [],
-    persona: 'female',
-    searchProvider: 'wikipedia',
-    searxngURL: '',
-    model: 'm',
-    vaultDir: '/nonexistent'
-  }),
-  saveSettings: vi.fn()
+  getSettings: () => settings,
+  saveSettings: vi.fn((patch: Partial<typeof settings>) => Object.assign(settings, patch))
 }))
 vi.mock('../../src/main/memory/vault', () => ({ writeVault: vi.fn() }))
 vi.mock('../../src/main/provider', () => ({

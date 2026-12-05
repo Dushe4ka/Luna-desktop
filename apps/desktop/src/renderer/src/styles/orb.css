@@ -1,0 +1,220 @@
+/*
+ * Значок Луны (окно 128×128, круг 64 px): ядро, ореол, кольца состояний и точка-бейдж.
+ * Все цвета — токены темы. Уход в полное окно: сжатие до 0.6 и затухание; вход — обратно.
+ */
+
+.orb-stage {
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  transform-origin: center;
+  transition:
+    transform var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+.orb-stage.leaving {
+  transform: scale(0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.orb-stage.entering {
+  animation: orb-enter var(--dur) var(--ease) both;
+}
+
+@keyframes orb-enter {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.orb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.orb > span {
+  position: absolute;
+  pointer-events: none;
+}
+
+.orb .core {
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    var(--orb-core-1) 0%,
+    var(--orb-core-2) 28%,
+    var(--orb-core-3) 62%,
+    var(--orb-core-4) 100%
+  );
+  box-shadow:
+    0 0 0 1px var(--orb-rim),
+    0 0 22px var(--orb-glow),
+    inset -10px -8px 18px var(--orb-shade);
+  transition: box-shadow calc(var(--dur) * 1.6) var(--ease);
+}
+
+.orb .halo {
+  inset: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent), transparent 70%);
+  opacity: 0.3;
+  filter: blur(8px);
+  animation: orb-breathe 4s ease-in-out infinite;
+}
+
+.orb .ring {
+  inset: -10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.orb .ring.r2 {
+  inset: -20px;
+}
+
+.orb .dot {
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--ai);
+  box-shadow: 0 0 8px var(--ai);
+  opacity: 0;
+}
+
+.orb .badge {
+  right: -2px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.orb[data-state='listening'] .halo {
+  opacity: 0.9;
+  animation: none;
+}
+
+.orb[data-state='listening'] .ring {
+  opacity: 1;
+  animation: orb-pulse 1.6s ease-out infinite;
+}
+
+.orb[data-state='listening'] .ring.r2 {
+  animation-delay: 0.5s;
+}
+
+.orb[data-state='listening'] .badge,
+.orb[data-state='acting'] .badge {
+  background: var(--accent);
+}
+
+.orb[data-state='thinking'] .ring {
+  border-style: dashed;
+  border-color: var(--ai);
+  opacity: 1;
+  animation: orb-spin 1s linear infinite;
+}
+
+.orb[data-state='thinking'] .badge {
+  background: var(--ai);
+}
+
+.orb[data-state='acting'] .dot {
+  opacity: 1;
+  animation: orb-spin 1.8s linear infinite;
+}
+
+.orb[data-state='approval'] .ring {
+  border-style: dashed;
+  border-color: var(--warning);
+  opacity: 1;
+  animation: orb-spin 3s linear infinite;
+}
+
+.orb[data-state='approval'] .badge {
+  background: var(--warning);
+}
+
+.orb[data-state='error'] .halo {
+  background: radial-gradient(circle, var(--danger), transparent 70%);
+  opacity: 0.9;
+  animation: none;
+}
+
+.orb[data-state='error'] .badge {
+  background: var(--danger);
+}
+
+.orb[data-state='paused'] {
+  opacity: 0.45;
+}
+
+.orb[data-state='paused'] .halo {
+  opacity: 0.1;
+  animation: none;
+}
+
+/* Полный доступ: постоянный пунктирный контур и отдельный цвет точки. */
+.orb[data-full='true'] .ring.r2 {
+  border-style: dashed;
+  border-color: var(--full-access);
+  opacity: 0.8;
+}
+
+.orb[data-full='true'] .badge {
+  background: var(--full-access);
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.8;
+  }
+}
+
+@keyframes orb-pulse {
+  from {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Без движения: состояния видны цветом и контуром, без вращения и пульса. */
+@media (prefers-reduced-motion: reduce) {
+  .orb > span {
+    animation: none !important;
+  }
+}
