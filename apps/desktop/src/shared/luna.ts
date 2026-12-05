@@ -1,8 +1,19 @@
 // Общие типы и имена каналов IPC между главным процессом, мостом (preload) и интерфейсом.
 // Не содержит ни одного секрета и не зависит от Electron.
 
+import type {
+  AccessLevel,
+  AssistantMode,
+  MemoryLayer,
+  MemorySource,
+  Persona,
+  SearchProviderId,
+  TaskStatus
+} from './types'
+
 /** Состояние значка Луны. */
-export type OrbState = 'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
+export type OrbState =
+  'idle' | 'listening' | 'thinking' | 'acting' | 'approval' | 'error' | 'paused'
 
 /** Что показывает панель, которая открывается от значка. */
 export type PanelView = 'menu' | 'input' | 'memory' | 'settings'
@@ -20,30 +31,26 @@ export interface SettingsData {
   provider: string
   model: string
   baseURL: string
-  searchProvider: 'wikipedia' | 'searxng' | 'openai'
+  searchProvider: SearchProviderId
   searxngURL: string
   vaultDir: string
   excludedApps: string[]
-  mode: 'observe' | 'assist'
-  accessLevel: 'ask' | 'safe' | 'allowlist' | 'full'
-  persona: 'female' | 'male'
+  mode: AssistantMode
+  accessLevel: AccessLevel
+  persona: Persona
   allowlist: string[]
-  hasOpenAIKey: boolean
   /** Ключ сохранён для выбранного провайдера. */
   hasKey: boolean
 }
 
-/** Режимы доступа из спеки (§6). В фазе 1 это только переключатель отображения. */
-export type AssistantMode = 'observe' | 'assist'
-
 /** Действия из стеклянного меню. */
-export type MenuActionId = 'history' | 'text' | 'listen' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
+export type MenuActionId = 'history' | 'text' | 'mode' | 'settings' | 'pause' | 'quit' | 'window'
 
 /** Задача и запись памяти для экрана «Память и задачи». */
 export interface TaskItem {
   id: string
   title: string
-  status: 'active' | 'waiting' | 'done' | 'postponed'
+  status: TaskStatus
   due: string | null
   summary: string
   updatedAt: string
@@ -51,9 +58,9 @@ export interface TaskItem {
 
 export interface MemoryItem {
   id: number
-  layer: 'profile' | 'pattern' | 'fact'
+  layer: MemoryLayer
   content: string
-  source: 'explicit' | 'proposed'
+  source: MemorySource
   createdAt: string
 }
 
@@ -90,10 +97,8 @@ export const IPC = {
   memoryDelete: 'luna:memory-delete',
   settingsGet: 'luna:settings-get',
   settingsSave: 'luna:settings-save',
-  settingsKey: 'luna:settings-key',
   settingsProviderKey: 'luna:settings-provider-key',
   settingsTest: 'luna:settings-test',
-  settingsHasKey: 'luna:settings-has-key',
   transcriptGet: 'luna:transcript-get',
   transcript: 'luna:transcript'
 } as const
@@ -115,9 +120,7 @@ export interface LunaAPI {
   getSettings(): Promise<SettingsData>
   getTranscript(): Promise<TranscriptItem[]>
   onTranscript(callback: (items: TranscriptItem[]) => void): () => void
-  saveSettings(patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }): Promise<SettingsData>
-  saveOpenAIKey(value: string): Promise<boolean>
+  saveSettings(patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<SettingsData>
   saveProviderKey(providerId: string, value: string): Promise<boolean>
-  hasProviderKey(providerId: string): Promise<boolean>
   testProvider(): Promise<{ ok: boolean; message: string }>
 }

@@ -16,6 +16,7 @@ export type JournalKind =
   | 'approval_granted'
   | 'approval_denied'
   | 'approval_auto'
+  | 'settings_changed'
   | 'action_done'
   | 'action_failed'
   | 'stop'

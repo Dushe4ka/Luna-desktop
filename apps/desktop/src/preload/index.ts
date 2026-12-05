@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type LunaAPI, type LunaSnapshot, type MenuActionId, type PanelView, type TranscriptItem } from '../shared/luna'
+import {
+  IPC,
+  type LunaAPI,
+  type LunaSnapshot,
+  type MenuActionId,
+  type PanelView,
+  type TranscriptItem
+} from '../shared/luna'
 
 // Узкий мост: интерфейс получает только перечисленные функции, без прямого доступа к Node.js.
 const luna: LunaAPI = {
@@ -28,9 +35,8 @@ const luna: LunaAPI = {
   deleteMemory: (kind, id) => ipcRenderer.send(IPC.memoryDelete, kind, id),
   getSettings: () => ipcRenderer.invoke(IPC.settingsGet),
   saveSettings: (patch) => ipcRenderer.invoke(IPC.settingsSave, patch),
-  saveOpenAIKey: (value: string) => ipcRenderer.invoke(IPC.settingsKey, value),
-  saveProviderKey: (providerId, value) => ipcRenderer.invoke(IPC.settingsProviderKey, providerId, value),
-  hasProviderKey: (providerId) => ipcRenderer.invoke(IPC.settingsHasKey, providerId),
+  saveProviderKey: (providerId, value) =>
+    ipcRenderer.invoke(IPC.settingsProviderKey, providerId, value),
   testProvider: () => ipcRenderer.invoke(IPC.settingsTest),
   getTranscript: () => ipcRenderer.invoke(IPC.transcriptGet),
   onTranscript: (callback) => {

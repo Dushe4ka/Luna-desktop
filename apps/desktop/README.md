@@ -1,34 +1,98 @@
-# desktop
+# Luna Desktop — приложение
 
-An Electron application with React and TypeScript
+Electron + React + TypeScript (electron-vite). Общее описание проекта — в [корневом README](../../README.md).
 
-## Recommended IDE Setup
+## Команды
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+Все команды запускаются из `apps/desktop`.
 
-## Project Setup
+| Команда                   | Что делает                                                          |
+| ------------------------- | ------------------------------------------------------------------- |
+| `npm install`             | ставит зависимости                                                  |
+| `npm run dev`             | запуск в режиме разработки                                          |
+| `npm test`                | все тесты (Vitest)                                                  |
+| `npm run typecheck`       | проверка типов (main и renderer)                                    |
+| `npm run lint`            | ESLint                                                              |
+| `npm run format`          | Prettier                                                            |
+| `npx electron-vite build` | сборка без упаковки                                                 |
+| `npm run build:mac`       | сборка и упаковка для macOS (аналогично `build:win`, `build:linux`) |
 
-### Install
+## Структура
 
-```bash
-$ npm install
-```
+`src/shared` — типы и каталог провайдеров, общие для процессов. `src/preload` — мост между окнами и главным процессом. `src/renderer` — интерфейс (React). `src/main` — главный процесс:
 
-### Development
+| Модуль              | Ответственность                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`          | запуск приложения, открытие памяти, миграция ключей, сборка остальных модулей                                       |
+| `state.ts`          | состояние Луны: снимок для окон, лента, окно-цель, пауза                                                            |
+| `chat.ts`           | обработка запроса пользователя: история, вызов ядра агента, сводка длинного диалога                                 |
+| `screen-request.ts` | дополнение к запросу: активное окно и содержимое экрана (в историю не пишется)                                      |
+| `menu-actions.ts`   | горячая клавиша и пункты меню; запоминает активное окно до открытия панели                                          |
+| `ipc.ts`            | обработчики IPC; значения из интерфейса проверяются по спискам допустимых                                           |
+| `approvals.ts`      | очередь действий, ожидающих подтверждения                                                                           |
+| `provider.ts`       | выбор провайдера: настройки + переменные окружения + ключ из хранилища                                              |
+| `secrets/`          | ключи: `store.ts` — шифрованное хранилище, `index.ts` — файл в userData и перенос из Keychain                       |
+| `settings.ts`       | настройки интерфейса (`settings.json`)                                                                              |
+| `journal.ts`        | журнал действий (`journal/actions.jsonl`)                                                                           |
+| `windows.ts`        | окна: значок и панель                                                                                               |
+| `context/`          | `screen.ts` — чтение окна через agent-desktop, `input.ts` — поиск поля ввода и ввод текста                          |
+| `memory/`           | `store.ts` — SQLite (задачи, память), `vault.ts` — зеркало в Obsidian, `policy.ts` — какие данные в память не пишем |
+| `agent/`            | ядро агента без зависимости от Electron                                                                             |
 
-```bash
-$ npm run dev
-```
+Ядро агента (`src/main/agent`):
 
-### Build
+| Модуль         | Ответственность                                                      |
+| -------------- | -------------------------------------------------------------------- |
+| `turn.ts`      | один запрос: цикл «модель → инструменты», лимит шагов, подтверждения |
+| `providers.ts` | адаптер для любого сервера с протоколом OpenAI Chat Completions      |
+| `roles.ts`     | системные промпты ролей                                              |
+| `access.ts`    | решение, нужно ли спрашивать пользователя, по уровню доступа         |
+| `risk.ts`      | оценка опасности команд, скриптов и путей                            |
+| `env.ts`       | очистка переменных окружения для команд                              |
+| `search.ts`    | веб-поиск: Википедия, SearXNG                                        |
+| `summary.ts`   | сжатие длинного диалога в сводку                                     |
+| `tools/`       | инструменты агента                                                   |
 
-```bash
-# For windows
-$ npm run build:win
+### Инструменты и как добавить новый
 
-# For macOS
-$ npm run build:mac
+Инструменты лежат в `src/main/agent/tools`: `desktop.ts` (окна, клики, ввод, приложения, AppleScript), `files.ts` (файлы, `fetch_url`, `run_command`), `web.ts` (поиск), `memory.ts` (задачи и память). Типы — в `types.ts`, разбор аргументов — в `args.ts`.
 
-# For Linux
-$ npm run build:linux
-```
+Чтобы добавить инструмент, есть два случая:
+
+- **В существующий файл** (`desktop.ts`, `files.ts`, `web.ts`, `memory.ts`): написать определение `ToolDefinition` (`spec`, `risk`, `parse`, `describe`, `run`) и добавить его в экспортируемый массив этого файла (`DESKTOP_TOOLS`, `FILE_TOOLS`, `WEB_TOOLS` или `MEMORY_TOOLS`). Больше ничего подключать не нужно: `registry.ts` уже собирает `ALL_TOOLS` из этих массивов.
+- **В новый файл**: экспортировать из него свой массив инструментов и добавить этот массив в `ALL_TOOLS` в `registry.ts`. Без этого инструмент модели не виден.
+
+Дальше в обоих случаях:
+
+1. `risk` — `auto`, `read`, `act` или `send`.
+2. Если инструмент опасен в каких-то случаях (команды, пути), дополнить `risk.ts`.
+3. Написать тест в `tests/agent/tools`.
+
+## Переменные окружения для разработки
+
+Читаются в `provider.ts` и `chat.ts`; важнее настроек из интерфейса.
+
+| Переменная      | Значение                                                |
+| --------------- | ------------------------------------------------------- |
+| `LUNA_PROVIDER` | id провайдера из каталога (`openai`, `ollama`, ...)     |
+| `LUNA_MODEL`    | модель                                                  |
+| `LUNA_BASE_URL` | адрес сервера                                           |
+| `LUNA_API_KEY`  | ключ (для `openai` запасной вариант — `OPENAI_API_KEY`) |
+| `LUNA_VAULT`    | папка зеркала памяти в Obsidian                         |
+
+Эти переменные, как и всё с `KEY`, `TOKEN`, `SECRET`, `PASSWORD` в имени, командам агента не передаются.
+
+## Где лежат данные
+
+Папка `~/Library/Application Support/desktop` (имя задаёт поле `name` в `package.json`; менять его нельзя, иначе настройки, память и ключи «потеряются»):
+
+- `settings.json` — настройки;
+- `secrets.json` — ключи, зашифрованы через safeStorage;
+- `memory.sqlite` — задачи и память;
+- `journal/actions.jsonl` — журнал действий.
+
+## Тесты
+
+`npm test` запускает Vitest. Тесты в `tests/`: `tests/agent` — ядро агента (доступ, риск, окружение, ход запроса, инструменты в `tests/agent/tools`), `tests/main` — модули главного процесса (подтверждения, пауза, провайдер, запрос с экраном, ключи), `tests/shared` — общие типы.
+
+Один файл: `npx vitest run tests/agent/access.test.ts`. По имени теста: `npx vitest run -t "часть названия"`.

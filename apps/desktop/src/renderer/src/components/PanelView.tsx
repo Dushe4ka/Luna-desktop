@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
-import type { LunaSnapshot, MemorySnapshot, MenuActionId, PanelView as View, SettingsData } from '../../../shared/luna'
+import type {
+  LunaSnapshot,
+  MemorySnapshot,
+  MenuActionId,
+  PanelView as View,
+  SettingsData
+} from '../../../shared/luna'
 import { PROVIDERS, findProvider } from '../../../shared/providers'
 
 const MENU_ITEMS: { id: MenuActionId; label: string; hint?: string; danger?: boolean }[] = [
   { id: 'history', label: 'Память и задачи', hint: '⌘H' },
   { id: 'text', label: 'Написать текстом', hint: '⌘T' },
-  { id: 'listen', label: 'Слушать', hint: '⌥Space' },
   { id: 'mode', label: 'Режим' },
   { id: 'settings', label: 'Настройки', hint: '⌘,' },
   { id: 'pause', label: 'Пауза' },
@@ -19,7 +24,7 @@ const MODE_LABELS: Record<LunaSnapshot['mode'], string> = {
 }
 
 /** Панель, которую открывают от значка: меню (правый клик) или ввод (клик). */
-export default function PanelView() {
+export default function PanelView(): ReactElement {
   const [view, setView] = useState<View>('input')
   const [snapshot, setSnapshot] = useState<LunaSnapshot | null>(null)
 
@@ -59,7 +64,7 @@ export default function PanelView() {
   )
 }
 
-function GlassMenu({ mode }: { mode: LunaSnapshot["mode"] }) {
+function GlassMenu({ mode }: { mode: LunaSnapshot['mode'] }): ReactElement {
   return (
     <div className="menu" role="menu">
       <div className="menu-head">
@@ -97,7 +102,7 @@ function InputPanel({
   state: LunaSnapshot['state']
   screenNote: string | null
   approval: LunaSnapshot['approval']
-}) {
+}): ReactElement {
   const busy = state === 'thinking' || state === 'acting' || state === 'approval'
   const [text, setText] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -145,7 +150,11 @@ function InputPanel({
         </div>
       )}
       <div className="reply" aria-live="polite">
-        {reply ? <Reply text={reply} /> : <span className="muted">Напишите запрос. Голос подключим позже.</span>}
+        {reply ? (
+          <Reply text={reply} />
+        ) : (
+          <span className="muted">Напишите запрос. Голос подключим позже.</span>
+        )}
       </div>
       <div className="composer">
         <input
@@ -165,7 +174,7 @@ function InputPanel({
 }
 
 /** Экран «Память и задачи»: задачи со статусами и записи памяти, с удалением. */
-export function MemoryView() {
+export function MemoryView(): ReactElement {
   const [data, setData] = useState<MemorySnapshot>({ tasks: [], memories: [] })
 
   const load = (): void => {
@@ -195,7 +204,11 @@ export function MemoryView() {
                 {t.summary ? ` · ${t.summary}` : ''}
               </div>
             </div>
-            <button className="forget" onClick={() => remove('task', t.id)} aria-label={`Удалить задачу ${t.title}`}>
+            <button
+              className="forget"
+              onClick={() => remove('task', t.id)}
+              aria-label={`Удалить задачу ${t.title}`}
+            >
               ×
             </button>
           </div>
@@ -214,7 +227,11 @@ export function MemoryView() {
                 {m.layer} · {m.source === 'explicit' ? 'вы попросили' : 'предложено'}
               </div>
             </div>
-            <button className="forget" onClick={() => remove('memory', m.id)} aria-label={`Забыть: ${m.content}`}>
+            <button
+              className="forget"
+              onClick={() => remove('memory', m.id)}
+              aria-label={`Забыть: ${m.content}`}
+            >
               ×
             </button>
           </div>
@@ -231,13 +248,25 @@ const MODE_OPTIONS: { value: SettingsData['mode']; label: string }[] = [
 
 const LEVEL_OPTIONS: { value: SettingsData['accessLevel']; label: string; hint: string }[] = [
   { value: 'ask', label: 'Спрашивать всегда', hint: 'Любое действие ждёт вашего «да».' },
-  { value: 'safe', label: 'Безопасные без вопросов', hint: 'Заметки и задачи без вопросов; действия на компьютере — с вопросом.' },
-  { value: 'allowlist', label: 'По списку', hint: 'Без вопросов только то, что вы добавили в список ниже.' },
-  { value: 'full', label: 'Полный доступ', hint: 'Ничего не спрашивает, в том числе отправку сообщений и снимки окон, пока вы не отключите.' }
+  {
+    value: 'safe',
+    label: 'Безопасные без вопросов',
+    hint: 'Заметки и задачи без вопросов; действия на компьютере — с вопросом.'
+  },
+  {
+    value: 'allowlist',
+    label: 'По списку',
+    hint: 'Без вопросов только то, что вы добавили в список ниже.'
+  },
+  {
+    value: 'full',
+    label: 'Полный доступ',
+    hint: 'Ничего не спрашивает, в том числе отправку сообщений и снимки окон, пока вы не отключите.'
+  }
 ]
 
 /** Экран настроек: модель, Obsidian, исключённые приложения, режим и ключ OpenAI. */
-export function SettingsView() {
+export function SettingsView(): ReactElement {
   const [data, setData] = useState<SettingsData | null>(null)
   const [status, setStatus] = useState<string>('')
   const [excludedDraft, setExcludedDraft] = useState('')
@@ -252,7 +281,7 @@ export function SettingsView() {
 
   if (!data) return <div className="menu" />
 
-  const save = async (patch: Partial<Omit<SettingsData, 'hasOpenAIKey'>> & { confirmFull?: boolean }): Promise<void> => {
+  const save = async (patch: Partial<SettingsData> & { confirmFull?: boolean }): Promise<void> => {
     const next = await window.luna.saveSettings(patch)
     setData(next)
     setStatus(next.accessLevel === 'full' ? 'Полный доступ включён' : 'Сохранено')
@@ -274,7 +303,7 @@ export function SettingsView() {
   const saveKey = async (): Promise<void> => {
     const ok = await window.luna.saveProviderKey(data.provider, keyDraft)
     setKeyDraft('')
-    setStatus(ok ? 'Ключ сохранён в Keychain' : 'Ключ не принят: проверьте, что он полный')
+    setStatus(ok ? 'Ключ сохранён (зашифрован)' : 'Ключ не принят: проверьте, что он полный')
     void window.luna.getSettings().then(setData)
   }
 
@@ -287,7 +316,10 @@ export function SettingsView() {
       <div className="settings-body">
         <div className="field">
           <span>Пол Луны (голоса выберем позже)</span>
-          <select value={data.persona} onChange={(e) => void save({ persona: e.target.value as SettingsData['persona'] })}>
+          <select
+            value={data.persona}
+            onChange={(e) => void save({ persona: e.target.value as SettingsData['persona'] })}
+          >
             <option value="female">Женский</option>
             <option value="male">Мужской</option>
           </select>
@@ -305,7 +337,8 @@ export function SettingsView() {
           >
             {PROVIDERS.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}{p.verified ? '' : ' · адрес проверить'}
+                {p.name}
+                {p.verified ? '' : ' · адрес проверить'}
               </option>
             ))}
           </select>
@@ -317,7 +350,9 @@ export function SettingsView() {
             key={`${data.provider}-${data.model}`}
             defaultValue={data.model}
             placeholder="например, gpt-4.1-mini или qwen3-vl:8b"
-            onBlur={(e) => e.target.value !== data.model && void save({ model: e.target.value.trim() })}
+            onBlur={(e) =>
+              e.target.value !== data.model && void save({ model: e.target.value.trim() })
+            }
           />
         </label>
         <label className="field">
@@ -326,7 +361,10 @@ export function SettingsView() {
             key={`url-${data.provider}-${data.baseURL}`}
             defaultValue={data.baseURL}
             placeholder={findProvider(data.provider)?.baseURL || 'https://…/v1'}
-            onBlur={(e) => e.target.value.trim() !== data.baseURL && void save({ baseURL: e.target.value.trim() })}
+            onBlur={(e) =>
+              e.target.value.trim() !== data.baseURL &&
+              void save({ baseURL: e.target.value.trim() })
+            }
           />
         </label>
         {findProvider(data.provider)?.needsKey && (
@@ -335,7 +373,9 @@ export function SettingsView() {
             <div className="row-inline">
               <input
                 type="password"
-                placeholder={data.hasKey ? 'Ключ сохранён — введите новый, чтобы заменить' : 'Вставьте ключ'}
+                placeholder={
+                  data.hasKey ? 'Ключ сохранён — введите новый, чтобы заменить' : 'Вставьте ключ'
+                }
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
                 autoComplete="off"
@@ -349,13 +389,20 @@ export function SettingsView() {
         <div className="field">
           <span>Проверка</span>
           <div className="row-inline">
-            <button onClick={() => void window.luna.testProvider().then((r) => setTest(r.message))}>Проверить подключение</button>
+            <button onClick={() => void window.luna.testProvider().then((r) => setTest(r.message))}>
+              Проверить подключение
+            </button>
             <span className="hint">{test}</span>
           </div>
         </div>
         <div className="field">
           <span>Поиск в интернете</span>
-          <select value={data.searchProvider} onChange={(e) => void save({ searchProvider: e.target.value as SettingsData['searchProvider'] })}>
+          <select
+            value={data.searchProvider}
+            onChange={(e) =>
+              void save({ searchProvider: e.target.value as SettingsData['searchProvider'] })
+            }
+          >
             <option value="wikipedia">Википедия (бесплатно, без ключа)</option>
             <option value="searxng">Свой SearXNG (открытый, бесплатно)</option>
             <option value="openai">Поиск OpenAI (нужен ключ OpenAI)</option>
@@ -365,7 +412,10 @@ export function SettingsView() {
               key={`sx-${data.searxngURL}`}
               defaultValue={data.searxngURL}
               placeholder="http://127.0.0.1:8888"
-              onBlur={(e) => e.target.value.trim() !== data.searxngURL && void save({ searxngURL: e.target.value.trim() })}
+              onBlur={(e) =>
+                e.target.value.trim() !== data.searxngURL &&
+                void save({ searxngURL: e.target.value.trim() })
+              }
             />
           )}
         </div>
@@ -373,12 +423,17 @@ export function SettingsView() {
           <span>Папка Obsidian (зеркало памяти)</span>
           <input
             defaultValue={data.vaultDir}
-            onBlur={(e) => e.target.value !== data.vaultDir && void save({ vaultDir: e.target.value })}
+            onBlur={(e) =>
+              e.target.value !== data.vaultDir && void save({ vaultDir: e.target.value })
+            }
           />
         </label>
         <label className="field">
           <span>Режим</span>
-          <select value={data.mode} onChange={(e) => void save({ mode: e.target.value as SettingsData['mode'] })}>
+          <select
+            value={data.mode}
+            onChange={(e) => void save({ mode: e.target.value as SettingsData['mode'] })}
+          >
             {MODE_OPTIONS.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}
@@ -388,21 +443,34 @@ export function SettingsView() {
         </label>
         <div className="field">
           <span>Уровень доступа</span>
-          <select value={data.accessLevel} onChange={(e) => chooseLevel(e.target.value as SettingsData['accessLevel'])}>
+          <select
+            value={data.accessLevel}
+            onChange={(e) => chooseLevel(e.target.value as SettingsData['accessLevel'])}
+          >
             {LEVEL_OPTIONS.map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
               </option>
             ))}
           </select>
-          <span className="hint">{LEVEL_OPTIONS.find((l) => l.value === data.accessLevel)?.hint}</span>
+          <span className="hint">
+            {LEVEL_OPTIONS.find((l) => l.value === data.accessLevel)?.hint}
+          </span>
           {data.accessLevel !== 'full' && (
             <label className="consent">
-              <input type="checkbox" checked={consentFull} onChange={(e) => setConsentFull(e.target.checked)} />
-              Я понимаю: при полном доступе Луна ничего не спрашивает. Она открывает приложения, вводит текст, нажимает клавиши, в том числе отправляет сообщения, и отдаёт снимки окон в облачную модель, пока я не отключу это.
+              <input
+                type="checkbox"
+                checked={consentFull}
+                onChange={(e) => setConsentFull(e.target.checked)}
+              />
+              Я понимаю: при полном доступе Луна ничего не спрашивает. Она открывает приложения,
+              вводит текст, нажимает клавиши, в том числе отправляет сообщения, и отдаёт снимки окон
+              в облачную модель, пока я не отключу это.
             </label>
           )}
-          {data.accessLevel === 'full' && <div className="warn">Полный доступ включён. Значок показывает это постоянно.</div>}
+          {data.accessLevel === 'full' && (
+            <div className="warn">Полный доступ включён. Значок показывает это постоянно.</div>
+          )}
         </div>
         {data.accessLevel === 'allowlist' && (
           <div className="field">
@@ -445,7 +513,9 @@ export function SettingsView() {
               <button
                 key={app}
                 className="chip"
-                onClick={() => void save({ excludedApps: data.excludedApps.filter((a) => a !== app) })}
+                onClick={() =>
+                  void save({ excludedApps: data.excludedApps.filter((a) => a !== app) })
+                }
                 aria-label={`Убрать ${app} из исключений`}
               >
                 {app} ×
@@ -476,7 +546,7 @@ export function SettingsView() {
 }
 
 /** Ответ: абзацы, списки из строк «- », жирный текст, блоки кода. Без сторонних библиотек. */
-export function Reply({ text }: { text: string }) {
+export function Reply({ text }: { text: string }): ReactElement {
   const blocks: ReactElement[] = []
   const lines = text.split('\n')
   let list: string[] = []
@@ -513,8 +583,10 @@ function inline(text: string): ReactElement {
   return (
     <>
       {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
-        if (part.startsWith('`') && part.endsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>
+        if (part.startsWith('**') && part.endsWith('**'))
+          return <strong key={i}>{part.slice(2, -2)}</strong>
+        if (part.startsWith('`') && part.endsWith('`'))
+          return <code key={i}>{part.slice(1, -1)}</code>
         return <span key={i}>{part}</span>
       })}
     </>

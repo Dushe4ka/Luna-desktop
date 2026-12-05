@@ -1,7 +1,7 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
-import type { PanelView } from '../shared/luna'
+import { IPC, type PanelView } from '../shared/luna'
 
 /** Видимый размер значка. */
 export const ORB_VISUAL = 64
@@ -126,7 +126,7 @@ export function showPanel(view: PanelView): void {
   if (!panelWindow) createPanelWindow()
   if (!panelWindow) return
   placePanel()
-  panelWindow.webContents.send('luna:panel-view', view)
+  panelWindow.webContents.send(IPC.panelView, view)
   panelWindow.show()
   panelWindow.focus()
 }

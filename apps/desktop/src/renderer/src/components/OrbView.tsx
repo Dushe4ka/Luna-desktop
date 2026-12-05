@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { LunaSnapshot } from '../../../shared/luna'
 
 /** Порог в пикселях, после которого жест считается перетаскиванием, а не кликом. */
@@ -15,7 +15,7 @@ const STATE_LABELS: Record<LunaSnapshot['state'], string> = {
 }
 
 /** Значок Луны. Клик — ввод, правый клик — меню, перетаскивание — переместить. */
-export default function OrbView() {
+export default function OrbView(): ReactElement {
   const [snapshot, setSnapshot] = useState<LunaSnapshot | null>(null)
   const pressed = useRef(false)
   const travel = useRef(0)
