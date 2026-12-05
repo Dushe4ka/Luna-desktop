@@ -32,6 +32,12 @@ describe('makeTitle', () => {
   })
 })
 
+/** Вопрос и ответ одной парой, как в ходе. */
+function exchange(id: string, q: string, a: string): void {
+  svc.addUserMessage(id, q)
+  svc.addReply(id, a)
+}
+
 describe('ConversationService', () => {
   it('первый запрос без активной беседы создаёт её с названием из текста', () => {
     const c = svc.ensureForRequest('Составь план на неделю')
@@ -48,11 +54,21 @@ describe('ConversationService', () => {
   })
   it('пишет обмен и отдаёт историю для модели', () => {
     const c = svc.ensureForRequest('вопрос')
-    svc.appendExchange(c.id, 'вопрос', 'ответ')
+    exchange(c.id, 'вопрос', 'ответ')
     expect(svc.history(c.id, 24)).toEqual([
       { role: 'user', content: 'вопрос' },
       { role: 'assistant', content: 'ответ' }
     ])
+  })
+  it('ошибки видны в беседе, но не попадают в историю для модели', () => {
+    const c = svc.ensureForRequest('вопрос')
+    svc.addUserMessage(c.id, 'вопрос')
+    svc.addReply(c.id, 'Не указан ключ провайдера.', 'error')
+    expect(svc.messages(c.id).map((m) => [m.role, m.kind])).toEqual([
+      ['user', 'text'],
+      ['assistant', 'error']
+    ])
+    expect(svc.history(c.id, 24)).toEqual([{ role: 'user', content: 'вопрос' }])
   })
   it('удаление активной беседы сбрасывает активную', () => {
     const c = svc.ensureForRequest('x')
@@ -67,13 +83,41 @@ describe('ConversationService', () => {
     const c = svc.ensureForRequest('новый')
     expect(active).toBe(c.id)
   })
-  it('сжатие отдаёт старые сообщения и оставляет keep последних', () => {
+  it('сжатие отдаёт старые реплики, после сводки история без них, сообщения остаются', () => {
     const c = svc.ensureForRequest('x')
-    for (let i = 0; i < 6; i++) svc.appendExchange(c.id, `q${i}`, `a${i}`)
-    const old = svc.takeForCompression(c.id, 4)
-    expect(old.map((m) => m.content)).toEqual(['q0', 'a0', 'q1', 'a1', 'q2', 'a2', 'q3', 'a3'])
+    for (let i = 0; i < 6; i++) exchange(c.id, `q${i}`, `a${i}`)
+    const pending = svc.forCompression(c.id, 4)
+    expect(pending?.messages.map((m) => m.content)).toEqual([
+      'q0',
+      'a0',
+      'q1',
+      'a1',
+      'q2',
+      'a2',
+      'q3',
+      'a3'
+    ])
+    svc.setSummary(c.id, 'сводка', pending!.until)
+    expect(svc.summary(c.id)).toBe('сводка')
     expect(svc.history(c.id, 24).map((m) => m.content)).toEqual(['q4', 'a4', 'q5', 'a5'])
-    expect(svc.takeForCompression(c.id, 4)).toEqual([])
+    expect(svc.messages(c.id)).toHaveLength(12)
+    expect(svc.forCompression(c.id, 4)).toBeNull()
+  })
+  it('без сохранённой сводки (сбой модели) отметка прежняя и история полная', () => {
+    const c = svc.ensureForRequest('x')
+    for (let i = 0; i < 6; i++) exchange(c.id, `q${i}`, `a${i}`)
+    expect(svc.forCompression(c.id, 4)).not.toBeNull()
+    // setSummary не вызван: сводка не получилась.
+    expect(svc.history(c.id, 24)).toHaveLength(12)
+    expect(svc.forCompression(c.id, 4)?.messages).toHaveLength(8)
+  })
+  it('ошибки не входят в материал для сводки', () => {
+    const c = svc.ensureForRequest('x')
+    for (let i = 0; i < 3; i++) {
+      svc.addUserMessage(c.id, `q${i}`)
+      svc.addReply(c.id, `сбой${i}`, 'error')
+    }
+    expect(svc.forCompression(c.id, 1)?.messages.map((m) => m.content)).toEqual(['q0', 'q1'])
   })
   it('переименование: пустое название не принимается', () => {
     const c = svc.create()

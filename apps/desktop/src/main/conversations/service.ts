@@ -1,5 +1,5 @@
 import type { ChatMessage } from '../agent/types'
-import type { Conversation, ConversationStore, Message } from './store'
+import type { Conversation, ConversationStore, Message, MessageKind } from './store'
 
 export const TITLE_LIMIT = 48
 const NEW_TITLE = 'Новая беседа'
@@ -13,6 +13,9 @@ export function makeTitle(text: string): string {
   const space = cut.lastIndexOf(' ')
   return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[\s,.;:—-]+$/, '')}…`
 }
+
+/** Сообщение беседы в виде реплики для модели. */
+const toChat = (m: Message): ChatMessage => ({ role: m.role, content: m.text })
 
 export interface ConversationServiceDeps {
   store: ConversationStore
@@ -88,31 +91,43 @@ export class ConversationService {
     return created
   }
 
-  /** История для модели: последние limit сообщений беседы. */
+  /** История для модели: последние limit обычных реплик после сводки (ошибки не входят). */
   history(id: string, limit: number): ChatMessage[] {
-    return this.deps.store.messages(id, limit).map((m) => ({ role: m.role, content: m.text }))
+    const after = this.deps.store.get(id)?.summarizedUntil ?? 0
+    return this.deps.store.textMessagesAfter(id, after, limit).map(toChat)
   }
 
   summary(id: string): string {
     return this.deps.store.get(id)?.summary ?? ''
   }
 
-  appendExchange(id: string, userText: string, reply: string): void {
-    this.deps.store.addMessage(id, 'user', userText)
-    this.deps.store.addMessage(id, 'assistant', reply)
+  /** Вопрос пользователя пишется в начале хода: он остаётся и после «Стоп» или паузы. */
+  addUserMessage(id: string, text: string): void {
+    this.deps.store.addMessage(id, 'user', text)
     this.deps.onChanged()
   }
 
-  /** Сжатие: если сообщений больше 2×keep — отдать старые для сводки и удалить их. */
-  takeForCompression(id: string, keep: number): ChatMessage[] {
-    const total = this.deps.store.countMessages(id)
-    if (total <= keep * 2) return []
-    const old = this.deps.store.messages(id, total).slice(0, total - keep)
-    this.deps.store.deleteOldestMessages(id, old.length)
-    return old.map((m) => ({ role: m.role, content: m.text }))
+  /** Ответ Луны или текст ошибки (kind 'error' — виден в ленте, модели не отдаётся). */
+  addReply(id: string, text: string, kind: MessageKind = 'text'): void {
+    this.deps.store.addMessage(id, 'assistant', text, { kind })
+    this.deps.onChanged()
   }
 
-  setSummary(id: string, summary: string): void {
-    this.deps.store.setSummary(id, summary)
+  /**
+   * Что отдать в сводку: если обычных реплик после сводки больше 2×keep — все, кроме последних keep.
+   * Ничего не удаляет; until — id последней из них, его сохраняет setSummary после удачной сводки.
+   */
+  forCompression(id: string, keep: number): { messages: ChatMessage[]; until: number } | null {
+    const conv = this.deps.store.get(id)
+    if (!conv) return null
+    const pending = this.deps.store.textMessagesAfter(id, conv.summarizedUntil)
+    if (pending.length <= keep * 2) return null
+    const old = pending.slice(0, pending.length - keep)
+    return { messages: old.map(toChat), until: old[old.length - 1].id }
+  }
+
+  /** Сохраняет сводку и отметку: сообщения до until (включительно) модели больше не отдаются. */
+  setSummary(id: string, summary: string, until: number): void {
+    this.deps.store.setSummary(id, summary, until)
   }
 }

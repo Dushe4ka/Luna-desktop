@@ -29,6 +29,8 @@ export interface ConversationItem {
 export interface MessageItem {
   id: number
   role: 'user' | 'assistant'
+  /** error — ошибка провайдера или модели: видна в ленте, модели не отдаётся. */
+  kind: 'text' | 'error'
   text: string
   createdAt: string
 }

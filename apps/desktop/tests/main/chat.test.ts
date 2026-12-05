@@ -61,11 +61,15 @@ describe('chat.submit', () => {
     settings.activeConversationId = null
   })
 
-  /** Сообщения активной беседы: роль и текст. */
+  /** Сообщения активной беседы: роль и текст (ошибки — с пометкой). */
   const activeMessages = (): string[][] => {
     const svc = getConversations()
     const id = svc?.activeId()
-    return svc && id ? svc.messages(id).map((m) => [m.role, m.text]) : []
+    return svc && id
+      ? svc
+          .messages(id)
+          .map((m) => (m.kind === 'error' ? [m.role, m.text, 'error'] : [m.role, m.text]))
+      : []
   }
 
   it('ошибка провайдера снимает ход и попадает в беседу', async () => {
@@ -74,7 +78,7 @@ describe('chat.submit', () => {
     expect(getSnapshot().state).toBe('error')
     expect(activeMessages()).toEqual([
       ['user', 'привет'],
-      ['assistant', 'Не указан ключ провайдера.']
+      ['assistant', 'Не указан ключ провайдера.', 'error']
     ])
     // Хода нет: «Стоп» ничего не делает и не пишет в журнал.
     stopTurn()
@@ -120,7 +124,43 @@ describe('chat.submit', () => {
     expect(seen[1]).toEqual([{ role: 'assistant', content: 'ответ' }])
   })
 
-  it('остановленный ход ничего не пишет в беседу', async () => {
+  it('ошибка модели сохраняется как error и не уходит модели в историю', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    runTurn.mockRejectedValueOnce(new Error('500 boom'))
+    await submit('первый')
+    expect(activeMessages()).toEqual([
+      ['user', 'первый'],
+      ['assistant', 'Ошибка модели: 500 boom', 'error']
+    ])
+    const seen: unknown[][] = []
+    runTurn.mockImplementation(async (o: { history: unknown[] }) => {
+      seen.push([...o.history])
+      return 'ок'
+    })
+    await submit('второй')
+    expect(seen[0]).toEqual([{ role: 'user', content: 'первый' }])
+  })
+
+  it('неудачная сводка не сдвигает отметку и не удаляет сообщения', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    runTurn.mockResolvedValue('ответ')
+    summarizeHistory.mockRejectedValue(new Error('нет сети'))
+    await submit('первый')
+    await submit('второй')
+    expect(summarizeHistory).toHaveBeenCalledTimes(1)
+    await submit('третий')
+    // Отметка не сдвинулась: во второй попытке снова те же старые реплики с самого начала.
+    expect(summarizeHistory).toHaveBeenCalledTimes(2)
+    const firstTry = summarizeHistory.mock.calls[0][2] as { content: string }[]
+    const secondTry = summarizeHistory.mock.calls[1][2] as { content: string }[]
+    expect(firstTry[0].content).toBe('первый')
+    expect(secondTry[0].content).toBe('первый')
+    expect(activeMessages()).toHaveLength(6)
+    const svc = getConversations()
+    expect(svc?.summary(svc.activeId() ?? '')).toBe('')
+  })
+
+  it('остановленный ход оставляет вопрос в беседе, ответа нет', async () => {
     providerGet.mockResolvedValue({ provider: {} })
     runTurn.mockImplementation(
       (o: { signal: AbortSignal }) =>
@@ -130,8 +170,10 @@ describe('chat.submit', () => {
     )
     const pending = submit('долгий вопрос')
     await vi.waitFor(() => expect(runTurn).toHaveBeenCalled())
+    // Вопрос виден сразу, ещё до ответа.
+    expect(activeMessages()).toEqual([['user', 'долгий вопрос']])
     stopTurn()
     await pending
-    expect(activeMessages()).toEqual([])
+    expect(activeMessages()).toEqual([['user', 'долгий вопрос']])
   })
 })

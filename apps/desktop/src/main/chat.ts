@@ -38,14 +38,14 @@ const providers = new ProviderCache(createProvider)
 let activeTurn: AbortController | null = null
 /** Память: SQLite в папке данных приложения. Открывается при запуске. */
 let store: MemoryStore | null = null
-/** Беседы в той же базе (спека §4). null — база бесед недоступна. */
+/** Беседы в той же базе (спека §4). null — база недоступна. */
 let conversations: ConversationService | null = null
-/** Без базы бесед диалог живёт только в памяти процесса (спека §9). */
+/** Без базы диалог живёт только в памяти процесса (спека §9). */
 const fallbackHistory: ChatMessage[] = []
 let fallbackSummary = ''
-/** Предупреждение «беседы не сохраняются» показываем один раз. */
+/** Предупреждение «не сохраняются» показываем один раз. */
 let fallbackNoted = false
-/** Идёт ли сейчас сжатие истории: второе параллельное сжатие удалило бы чужие реплики. */
+/** Идёт ли сейчас сжатие истории: второе параллельное сжатие сделало бы лишнюю сводку. */
 let compressing = false
 /** Очередь подтверждений: показывается первое, «Стоп» и новый запрос снимают все. */
 // Состояние после снятия карточки выставляют decide (решение) или тот, кто отменил очередь.
@@ -58,18 +58,20 @@ function restingState(): 'paused' | 'idle' {
   return isPaused() ? 'paused' : 'idle'
 }
 
+/** Открывает память и беседы. Ошибка базы не роняет запуск: Луна работает без сохранения (спека §9). */
 export function openMemoryStore(path: string): void {
-  store = new MemoryStore(path)
   try {
+    const memory = new MemoryStore(path)
+    store = memory
     conversations = new ConversationService({
-      store: new ConversationStore(store.database),
+      store: new ConversationStore(memory.database),
       getActiveId: () => getSettings().activeConversationId,
       setActiveId: (id) => saveSettings({ activeConversationId: id }),
       onChanged: broadcastConversations
     })
   } catch (error) {
+    console.warn('База памяти не открыта:', error instanceof Error ? error.message : error)
     conversations = null
-    console.warn('Беседы не открыты:', error instanceof Error ? error.message : error)
   }
 }
 
@@ -93,6 +95,7 @@ function broadcastConversations(): void {
     ? conversations.messages(activeId).map((m) => ({
         id: m.id,
         role: m.role,
+        kind: m.kind,
         text: m.text,
         createdAt: m.createdAt
       }))
@@ -125,7 +128,20 @@ export function syncVault(): void {
 
 /** Доступ агента к памяти: все изменения сразу попадают в зеркало. */
 function memoryAccess(): MemoryAccess {
-  if (!store) throw new Error('Память не открыта')
+  if (!store) {
+    // Без базы инструменты памяти сообщают модели об ошибке, ход продолжается.
+    const unavailable = (): never => {
+      throw new Error('Память недоступна: база не открылась.')
+    }
+    return {
+      createTask: unavailable,
+      updateTaskStatus: unavailable,
+      listTasks: unavailable,
+      search: unavailable,
+      addMemory: unavailable,
+      onChanged: () => undefined
+    }
+  }
   const db = store
   return {
     createTask: (title, due) => db.createTask(title, due),
@@ -265,16 +281,21 @@ export async function submit(text: string): Promise<void> {
   const controller = new AbortController()
   activeTurn = controller
 
+  // Беседа для запроса: активная или новая с названием из текста. В базу — только текст вопроса,
+  // и сразу: после «Стоп» или паузы вопрос остаётся в беседе. История для модели — без него
+  // (вопрос ход добавляет сам).
+  const svc = conversations
+  const conv = svc?.ensureForRequest(trimmed) ?? null
+  const history = svc && conv ? svc.history(conv.id, HISTORY_LIMIT) : fallbackHistory
+  if (svc && conv) svc.addUserMessage(conv.id, trimmed)
+
   const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
   // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
   if (controller.signal.aborted) return
-  // Беседа для запроса: активная или новая с названием из текста. В базу — только текст вопроса.
-  const svc = conversations
-  const conv = svc?.ensureForRequest(trimmed) ?? null
   if ('error' in got) {
     // Ход не начался: снимаем его и показываем ошибку в беседе, как обычный ответ.
     if (activeTurn === controller) activeTurn = null
-    if (svc && conv) svc.appendExchange(conv.id, trimmed, got.error)
+    if (svc && conv) svc.addReply(conv.id, got.error, 'error')
     update({ state: 'error', reply: got.error })
     return
   }
@@ -284,7 +305,7 @@ export async function submit(text: string): Promise<void> {
   update({ state: 'thinking', reply: '', screenNote: null, approval: null })
   if (!svc && !fallbackNoted) {
     fallbackNoted = true
-    update({ screenNote: 'Беседы не сохраняются: база недоступна.' })
+    update({ screenNote: 'Беседы и память не сохраняются: база недоступна.' })
   }
 
   // Один контекст на ход: тот же объект окна-цели видят снимок экрана и все действия хода.
@@ -311,11 +332,11 @@ export async function submit(text: string): Promise<void> {
     .join('\n\n')
 
   try {
-    // История из базы — копия: ход дописывает в неё сам, а в базу пишем явно после хода.
+    // История из базы — копия: ход дописывает в неё сам, а ответ в базу пишем явно после хода.
     const reply = await runTurn({
       provider: current,
       role,
-      history: svc && conv ? svc.history(conv.id, HISTORY_LIMIT) : fallbackHistory,
+      history,
       userText: trimmed,
       requestContext: screen.requestContext || undefined,
       tools,
@@ -335,7 +356,7 @@ export async function submit(text: string): Promise<void> {
       onEvent: (kind, detail) =>
         journal({ kind: kind === 'tool_auto' ? 'approval_auto' : kind, detail })
     })
-    if (svc && conv) svc.appendExchange(conv.id, trimmed, reply)
+    if (svc && conv) svc.addReply(conv.id, reply)
     if (activeTurn === controller) {
       activeTurn = null
       update({ state: restingState() })
@@ -346,7 +367,7 @@ export async function submit(text: string): Promise<void> {
     const message = friendlyError(error)
     if (message && !controller.signal.aborted) {
       update({ state: 'error', reply: message })
-      if (svc && conv) svc.appendExchange(conv.id, trimmed, message)
+      if (svc && conv) svc.addReply(conv.id, message, 'error')
     }
   }
 }
@@ -356,14 +377,16 @@ async function compressIfLong(current: ModelProvider, convId: string | null): Pr
   if (compressing) return
   if (convId && conversations) {
     const svc = conversations
-    const old = svc.takeForCompression(convId, HISTORY_LIMIT)
-    if (old.length === 0) return
+    const pending = svc.forCompression(convId, HISTORY_LIMIT)
+    if (!pending) return
     compressing = true
     try {
-      svc.setSummary(convId, await summarizeHistory(current, svc.summary(convId), old))
-      journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
+      const summary = await summarizeHistory(current, svc.summary(convId), pending.messages)
+      // Отметка сдвигается только после удачной сводки; сообщения беседы не удаляются.
+      svc.setSummary(convId, summary, pending.until)
+      journal({ kind: 'summary', detail: `сжато реплик: ${pending.messages.length}` })
     } catch {
-      // Реплики уже убраны из беседы: сводка остаётся прежней, работа продолжается.
+      // Сводка не получилась: отметка прежняя, реплики попадут в следующую попытку.
     } finally {
       compressing = false
     }
