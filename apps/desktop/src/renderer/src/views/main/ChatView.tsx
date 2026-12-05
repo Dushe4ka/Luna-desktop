@@ -79,7 +79,7 @@ export function ChatView({ snapshot, settings }: ChatViewProps): ReactElement {
       <div className="chat-bottom">
         {settings && badge && (
           <div className="composer-meta">
-            <span className={`composer-badge glass${badge.danger ? ' danger' : ''}`}>
+            <span className={`composer-badge glass${badge.danger ? ' full' : ''}`}>
               {badge.label}
             </span>
             {settings.model && <span className="composer-model">{settings.model}</span>}

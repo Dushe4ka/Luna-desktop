@@ -34,7 +34,7 @@ export function MemoryView(): ReactElement {
   const memories = data?.memories ?? []
   return (
     <section className="mv-section" aria-labelledby="mv-section-title">
-      <h1 id="mv-section-title" className="mv-section-title">
+      <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Память
       </h1>
       <div className="memory-grid">

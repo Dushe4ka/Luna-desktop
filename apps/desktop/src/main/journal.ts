@@ -9,26 +9,13 @@ import {
   statSync
 } from 'node:fs'
 import { join } from 'node:path'
+import type { JournalKind } from '../shared/luna'
 
 /**
  * Журнал действий Луны (спека §4.1, §6). Пишет только факты: что предложено, что решил пользователь,
  * что выполнено. Содержимое экрана и текст запросов в журнал не попадают.
  */
-export type JournalKind =
-  | 'read'
-  | 'read_refused'
-  | 'tool_proposed'
-  | 'tool_invalid'
-  | 'tool_denied'
-  | 'approval_requested'
-  | 'approval_granted'
-  | 'approval_denied'
-  | 'approval_auto'
-  | 'settings_changed'
-  | 'action_done'
-  | 'action_failed'
-  | 'stop'
-  | 'summary'
+export type { JournalKind }
 
 export interface JournalEntry {
   kind: JournalKind

@@ -3,6 +3,7 @@ import type { MessageItem, OrbState } from '../../src/shared/luna'
 import {
   ACCESS_BADGE,
   NEAR_BOTTOM_PX,
+  PAUSE_REPLY,
   composerRows,
   exampleAction,
   isBusy,
@@ -112,9 +113,18 @@ describe('ответ вне беседы', () => {
       text: 'Нет сети',
       error: true
     })
-    expect(restingReply('paused', 'Луна на паузе.', [], false)).toEqual({
-      text: 'Луна на паузе.',
+    expect(restingReply('paused', PAUSE_REPLY, [], false)).toEqual({
+      text: PAUSE_REPLY,
       error: true
+    })
+  })
+
+  it('пауза из меню не выдаёт прошлый ответ за ошибку в другой беседе', () => {
+    expect(restingReply('paused', 'прошлый ответ', [], false)).toBeNull()
+    // В беседе хода незаписанный ответ остаётся обычным ответом, не ошибкой.
+    expect(restingReply('paused', 'прошлый ответ', [], true)).toEqual({
+      text: 'прошлый ответ',
+      error: false
     })
   })
 

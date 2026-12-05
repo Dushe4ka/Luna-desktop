@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterByTitle, groupByDay } from '../../src/shared/ui/conversation-groups'
+import { filterByTitle, groupByDay, renameTarget } from '../../src/shared/ui/conversation-groups'
 
 const now = new Date('2026-12-05T12:00:00')
 const item = (
@@ -36,5 +36,15 @@ describe('filterByTitle', () => {
     const list = [item('1', '', 'Отчёт за ноябрь'), item('2', '', 'Письмо')]
     expect(filterByTitle(list, 'ОТЧ').map((x) => x.id)).toEqual(['1'])
     expect(filterByTitle(list, '  ')).toHaveLength(2)
+  })
+})
+
+describe('renameTarget', () => {
+  it('возвращает обрезанное новое название', () => {
+    expect(renameTarget('  План поездки  ', 'Старое')).toBe('План поездки')
+  })
+  it('пустое поле и то же название — не переименовывать', () => {
+    expect(renameTarget('   ', 'Старое')).toBeNull()
+    expect(renameTarget('Старое ', 'Старое')).toBeNull()
   })
 })

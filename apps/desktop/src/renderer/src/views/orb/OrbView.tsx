@@ -42,6 +42,8 @@ export default function OrbView(): ReactElement {
   const [phase, setPhase] = useState<Phase>('idle')
   const phaseRef = useRef<Phase>('idle')
   const leaveReported = useRef(false)
+  // Значок уже погас (переход ухода доигран): повторная просьба уйти не ждёт transitionend.
+  const hidden = useRef(false)
   const pressed = useRef(false)
   const travel = useRef(0)
 
@@ -52,15 +54,16 @@ export default function OrbView(): ReactElement {
 
   useEffect(() => {
     const offLeave = window.luna.onLeave(() => {
-      // Уже погас (повторная просьба) или анимаций нет: transitionend не придёт — сообщаем сразу.
-      const alreadyHidden = phaseRef.current === 'leaving'
+      // Уже погас или анимаций нет: transitionend не придёт — сообщаем сразу. Если уход
+      // ещё идёт, ответ придёт по его transitionend.
       leaveReported.current = false
       pressed.current = false
       changePhase('leaving')
-      if (alreadyHidden || motionDuration() === 0) reportLeave(leaveReported)
+      if (hidden.current || motionDuration() === 0) reportLeave(leaveReported)
     })
     const offMode = window.luna.onViewModeChanged((mode) => {
       if (mode !== 'orb') return
+      hidden.current = false
       changePhase(motionDuration() === 0 ? 'idle' : 'entering')
     })
     return () => {
@@ -71,7 +74,9 @@ export default function OrbView(): ReactElement {
 
   const onTransitionEnd = (e: TransitionEvent<HTMLDivElement>): void => {
     if (e.target !== e.currentTarget || e.propertyName !== 'opacity') return
-    if (phaseRef.current === 'leaving') reportLeave(leaveReported)
+    if (phaseRef.current !== 'leaving') return
+    hidden.current = true
+    reportLeave(leaveReported)
   }
 
   const state = snapshot?.state ?? 'idle'

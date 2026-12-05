@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, Ref } from 'react'
 import { Field } from './Field'
 
 export interface SelectProps<T extends string> {
@@ -12,6 +12,7 @@ export interface SelectProps<T extends string> {
   id?: string
   disabled?: boolean
   'aria-describedby'?: string
+  ref?: Ref<HTMLSelectElement>
 }
 
 /** Выпадающий список со строгим типом значения: onChange получает только значение из options. */

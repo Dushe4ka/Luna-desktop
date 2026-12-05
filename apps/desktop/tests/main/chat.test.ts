@@ -50,7 +50,8 @@ vi.mock('../../src/main/agent', () => ({
   toolSpecs: () => []
 }))
 
-const { getConversations, openMemoryStore, stopTurn, submit } = await import('../../src/main/chat')
+const { getConversations, getFallbackMessages, openMemoryStore, stopTurn, submit } =
+  await import('../../src/main/chat')
 const { getSnapshot } = await import('../../src/main/state')
 
 openMemoryStore(':memory:')
@@ -212,6 +213,11 @@ describe('chat.submit', () => {
     expect(getSnapshot().screenNote).toContain('Не удалось сохранить беседу')
     // Ответ в базу не попал: беседа без записей этого хода.
     expect(activeMessages().some((m) => m[1] === 'ответ')).toBe(false)
+    // Но виден в ленте сеанса: вопрос и ответ хода не пропадают с экрана.
+    expect(getFallbackMessages().map((m) => [m.role, m.text])).toEqual([
+      ['user', 'вопрос'],
+      ['assistant', 'ответ']
+    ])
   })
 
   it('сбой записи ответа: заметка остаётся, ход не падает', async () => {

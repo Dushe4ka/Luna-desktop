@@ -14,7 +14,8 @@ export interface SectionProps {
 
 /**
  * Текстовая настройка: сохраняется при уходе с поля или по Enter, а не на каждую букву.
- * Поле не управляемое; key по сохранённому значению сбрасывает черновик после сохранения.
+ * Черновик сбрасывается на сохранённое значение, когда оно меняется; поле не пересоздаётся,
+ * поэтому фокус после Enter остаётся в нём.
  */
 export function TextSetting({
   label,
@@ -33,6 +34,12 @@ export function TextSetting({
   save: (value: string) => Promise<void>
 }): ReactElement {
   const [error, setError] = useState('')
+  const [draft, setDraft] = useState(value)
+  const [saved, setSaved] = useState(value)
+  if (saved !== value) {
+    setSaved(value)
+    setDraft(value)
+  }
   // Enter и следующий за ним уход с поля не должны сохранять одно и то же дважды.
   const pending = useRef<string | null>(null)
   const commit = (raw: string): void => {
@@ -49,10 +56,10 @@ export function TextSetting({
   return (
     <Field label={label} hint={hint} error={error}>
       <input
-        key={value}
-        defaultValue={value}
+        value={draft}
         placeholder={placeholder}
         spellCheck={false}
+        onChange={(e) => setDraft(e.currentTarget.value)}
         onBlur={(e) => commit(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit(e.currentTarget.value)
@@ -94,12 +101,7 @@ export function RadioGroup<T extends string>({
   const errorId = `${name}-error`
   const described = [hint && hintId, error && errorId].filter(Boolean).join(' ')
   return (
-    <fieldset
-      className="st-group"
-      disabled={disabled}
-      aria-describedby={described || undefined}
-      aria-invalid={error ? true : undefined}
-    >
+    <fieldset className="st-group" disabled={disabled} aria-describedby={described || undefined}>
       <legend className="field-label">{legend}</legend>
       <div className={inline ? 'st-radios st-radios-inline' : 'st-radios'}>
         {options.map((o) => (
@@ -109,6 +111,7 @@ export function RadioGroup<T extends string>({
               name={name}
               value={o.value}
               checked={value === o.value}
+              aria-invalid={error ? true : undefined}
               onChange={() => onChange(o.value)}
             />
             <span className="st-radio-text">

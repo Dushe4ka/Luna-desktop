@@ -33,6 +33,7 @@ import { getSettings, saveSettings } from './settings'
 import { getForeground, getSnapshot, isPaused, setForeground, update } from './state'
 import { allWindows } from './windows'
 import { IPC, type ConversationsState, type MessageItem } from '../shared/luna'
+import { PAUSE_REPLY } from '../shared/ui/chat'
 
 /** Заметки на экране о недоступной базе. */
 const NO_DB_NOTE = 'Беседы и память не сохраняются: база недоступна.'
@@ -95,13 +96,15 @@ export function getFallbackMessages(): MessageItem[] {
   return fallbackView
 }
 
-/** Без базы: дописывает сообщение в ленту сеанса и рассылает её во все окна. */
+/**
+ * Без базы: дописывает сообщение в ленту сеанса и рассылает её во все окна. Вызывается, когда
+ * у хода нет базы — с запуска или после сбоя посреди хода (тогда модульная служба ещё есть).
+ */
 function addFallbackMessage(
   role: MessageItem['role'],
   text: string,
   kind: MessageItem['kind']
 ): void {
-  if (conversations) return
   fallbackView.push({ id: ++fallbackViewId, role, kind, text, createdAt: new Date().toISOString() })
   fallbackView.splice(0, Math.max(0, fallbackView.length - FALLBACK_VIEW_LIMIT))
   const messages = [...fallbackView]
@@ -297,7 +300,7 @@ export async function submit(text: string): Promise<void> {
   const trimmed = text.trim()
   if (!trimmed) return
   if (isPaused()) {
-    update({ state: 'paused', reply: 'Луна на паузе. Снимите паузу в меню, чтобы продолжить.' })
+    update({ state: 'paused', reply: PAUSE_REPLY })
     return
   }
 
@@ -331,7 +334,6 @@ export async function submit(text: string): Promise<void> {
       dbFailed(error)
     }
   }
-  addFallbackMessage('user', trimmed, 'text')
   if (svc) {
     try {
       conv = svc.ensureForRequest(trimmed)
@@ -341,6 +343,7 @@ export async function submit(text: string): Promise<void> {
       dbFailed(error)
     }
   }
+  if (!svc) addFallbackMessage('user', trimmed, 'text')
 
   const got = await providers.get(getSettings(), process.env, (id) => getSecret(keyAccount(id)))
   // Пока ждали провайдера, ход могли остановить («Стоп», «Пауза» или новый запрос).
@@ -350,7 +353,7 @@ export async function submit(text: string): Promise<void> {
     if (activeTurn === controller) activeTurn = null
     // Сначала сообщение в беседу, потом состояние: пузырь ошибки не мигает.
     writeDb((service, id) => service.addReply(id, got.error, 'error'))
-    addFallbackMessage('assistant', got.error, 'error')
+    if (!svc) addFallbackMessage('assistant', got.error, 'error')
     update({
       state: 'error',
       reply: got.error,
@@ -431,7 +434,7 @@ export async function submit(text: string): Promise<void> {
     // Остановленный ход ответа не пишет: вопрос остаётся, поздний ответ в беседу не попадает.
     if (!controller.signal.aborted) {
       writeDb((service, id) => service.addReply(id, reply))
-      addFallbackMessage('assistant', reply, 'text')
+      if (!svc) addFallbackMessage('assistant', reply, 'text')
       if (notes.includes(DB_FAILED_NOTE)) showNotes()
     }
     if (activeTurn === controller) {
@@ -445,7 +448,7 @@ export async function submit(text: string): Promise<void> {
     if (message && !controller.signal.aborted) {
       // Сначала сообщение в беседу, потом состояние: пузырь ошибки не мигает.
       writeDb((service, id) => service.addReply(id, message, 'error'))
-      addFallbackMessage('assistant', message, 'error')
+      if (!svc) addFallbackMessage('assistant', message, 'error')
       update({ state: 'error', reply: message })
       if (notes.includes(DB_FAILED_NOTE)) showNotes()
     }

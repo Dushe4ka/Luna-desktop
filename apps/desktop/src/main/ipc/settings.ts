@@ -82,8 +82,16 @@ export function registerSettingsIpc(): void {
   })
   ipcMain.handle(IPC.settingsProviderKey, async (_event, providerId: unknown, value: unknown) => {
     const ok = await saveProviderKey(providerId, value)
-    // Признак «ключ сохранён» виден в настройках любого окна.
-    if (ok) await publishSettings()
+    // Признак «ключ сохранён» виден в настройках любого окна. Ключ уже сохранён:
+    // сбой рассылки не превращает успех в ошибку.
+    if (ok) {
+      await publishSettings().catch((error: unknown) => {
+        console.warn(
+          'Не удалось разослать настройки:',
+          error instanceof Error ? error.message : error
+        )
+      })
+    }
     return ok
   })
   ipcMain.handle(IPC.settingsTest, () => testProvider())

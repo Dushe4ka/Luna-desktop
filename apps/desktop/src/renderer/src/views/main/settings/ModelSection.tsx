@@ -37,14 +37,17 @@ export function ModelSection({ settings, save, reload }: SectionProps): ReactEle
     // Черновик ключа стираем сразу: в интерфейсе ключ не остаётся и не показывается.
     const draft = keyDraft
     setKeyDraft('')
+    let ok: boolean
     try {
-      const ok = await window.luna.saveProviderKey(settings.provider, draft)
-      setKeyError(ok ? '' : 'Ключ не принят: проверьте, что он полный')
-      setKeyNote(ok ? 'Ключ сохранён (зашифрован)' : '')
-      if (ok) await reload()
+      ok = await window.luna.saveProviderKey(settings.provider, draft)
     } catch {
       setKeyError('Не удалось сохранить ключ. Попробуйте ещё раз.')
+      return
     }
+    setKeyError(ok ? '' : 'Ключ не принят: проверьте, что он полный')
+    setKeyNote(ok ? 'Ключ сохранён (зашифрован)' : '')
+    // Ключ уже сохранён: сбой перечитывания настроек не выдаём за ошибку сохранения.
+    if (ok) await reload().catch(() => undefined)
   }
 
   const runTest = async (): Promise<void> => {

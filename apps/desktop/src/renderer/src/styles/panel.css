@@ -167,11 +167,15 @@
 
 .pn-composer:has(.pn-field:focus-visible) {
   border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .pn-field {
   flex: 1;
   min-width: 0;
+  /* Одна строка — ровно высота кнопки: отступы 8 + строка 24 + 8. */
+  min-height: var(--control-h);
   padding: var(--space-2) 0;
   border: 0;
   outline: none;

@@ -1,11 +1,23 @@
 /*
  * Настройки полного окна (спека §6): категории слева, содержимое справа.
- * Только токены из tokens.css, без литералов цвета.
+ * Только токены из tokens.css, без литералов цвета. Размеры раздела — именованные переменные.
  */
+
+.st-view {
+  --st-nav-w: 200px;
+  --st-panel-max: 640px;
+  --st-check: 16px;
+  --st-kbd-w: 112px;
+  /* Переключатель: дорожка 40×24, бегунок 16, зазор — остаток за вычетом рамки. */
+  --st-track-w: var(--control-h);
+  --st-track-h: var(--space-6);
+  --st-thumb: var(--space-4);
+  --st-thumb-gap: calc((var(--st-track-h) - 2px - var(--st-thumb)) / 2);
+}
 
 .st-layout {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: var(--st-nav-w) minmax(0, 1fr);
   gap: var(--space-8);
   align-items: start;
   margin-top: var(--space-6);
@@ -47,7 +59,7 @@
 
 /* ---------- Содержимое категории ---------- */
 .st-panel {
-  max-width: 640px;
+  max-width: var(--st-panel-max);
   min-width: 0;
 }
 
@@ -125,9 +137,10 @@
 .st-radio input,
 .st-consent input {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 3px 0 0;
+  width: var(--st-check);
+  height: var(--st-check);
+  /* По центру первой строки подписи. */
+  margin: calc((1lh - var(--st-check)) / 2) 0 0;
   accent-color: var(--accent);
 }
 
@@ -161,8 +174,8 @@
 .st-switch-track {
   position: relative;
   flex: none;
-  width: 40px;
-  height: 24px;
+  width: var(--st-track-w);
+  height: var(--st-track-h);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface-strong);
@@ -174,11 +187,11 @@
 .st-switch-track::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
+  top: var(--st-thumb-gap);
+  left: var(--st-thumb-gap);
+  width: var(--st-thumb);
+  height: var(--st-thumb);
+  border-radius: var(--radius-pill);
   background: var(--text-2);
   transition:
     transform var(--dur) var(--ease),
@@ -192,7 +205,7 @@
 
 .st-switch input:checked + .st-switch-track::after {
   background: var(--accent-ink);
-  transform: translateX(16px);
+  transform: translateX(calc(var(--st-track-w) - 2px - var(--st-thumb) - 2 * var(--st-thumb-gap)));
 }
 
 .st-switch input:focus-visible + .st-switch-track {
@@ -226,7 +239,7 @@
 
 .st-warn svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: calc((1lh - 16px) / 2);
 }
 
 .st-list {
@@ -287,7 +300,7 @@
 }
 
 .st-kbd {
-  min-width: 112px;
+  min-width: var(--st-kbd-w);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-s);

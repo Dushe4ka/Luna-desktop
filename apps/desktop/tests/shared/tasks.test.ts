@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JOURNAL_GROUPS } from '../../src/shared/luna'
+import { JOURNAL_GROUPS, JOURNAL_KINDS } from '../../src/shared/luna'
 import {
   JOURNAL_KIND_LABEL,
   SOURCE_LABEL,
@@ -29,11 +29,20 @@ describe('splitTasks', () => {
 })
 
 describe('подписи журнала', () => {
-  it('каждый вид из групп фильтра и служебные виды названы по-русски', () => {
-    const kinds = [...Object.values(JOURNAL_GROUPS).flat(), 'settings_changed', 'summary']
-    for (const kind of kinds) {
+  it('каждый вид журнала назван по-русски', () => {
+    for (const kind of JOURNAL_KINDS) {
       expect(JOURNAL_KIND_LABEL[kind], kind).toMatch(/[а-яё]/i)
     }
+  })
+  it('каждый вид журнала входит ровно в одну группу фильтра', () => {
+    const grouped = Object.values(JOURNAL_GROUPS).flat()
+    for (const kind of JOURNAL_KINDS) {
+      expect(
+        grouped.filter((k) => k === kind),
+        kind
+      ).toHaveLength(1)
+    }
+    expect(grouped.length).toBe(JOURNAL_KINDS.length)
   })
   it('неизвестный вид показывается как есть', () => {
     expect(journalKindLabel('read')).toBe(JOURNAL_KIND_LABEL.read)

@@ -109,7 +109,7 @@
   --orb-glow: rgb(31 95 174 / 0.4);
   --orb-shade: rgb(30 20 90 / 0.45);
   --orb-rim: rgb(255 255 255 / 0.6);
-  --full-access: #c0307a;
+  --full-access: #b52a72;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -40,9 +40,15 @@ export function Composer({ busy, onSubmit, onStop, autoFocus, ref }: ComposerPro
     ref,
     () => ({
       insert: (next) => {
-        caretToEnd.current = true
-        setText(next)
-        inputRef.current?.focus()
+        const el = inputRef.current
+        el?.focus()
+        // Тот же текст не вызовет перерисовку: курсор ставим сразу, иначе флаг остался бы
+        // висеть и сдвинул бы курсор при следующем вводе.
+        if (el && el.value === next) el.setSelectionRange(next.length, next.length)
+        else {
+          caretToEnd.current = true
+          setText(next)
+        }
       }
     }),
     []

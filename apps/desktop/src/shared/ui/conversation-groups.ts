@@ -33,3 +33,9 @@ export function filterByTitle<T extends { title: string }>(items: T[], query: st
   const q = query.trim().toLocaleLowerCase('ru')
   return q ? items.filter((it) => it.title.toLocaleLowerCase('ru').includes(q)) : items
 }
+
+/** Новое название из поля переименования; null — переименовывать не нужно (пусто или без изменений). */
+export function renameTarget(draft: string, current: string): string | null {
+  const title = draft.trim()
+  return title && title !== current ? title : null
+}

@@ -42,6 +42,9 @@ export function AccessSection({ settings, save }: SectionProps): ReactElement {
   const level = useFieldSave(save)
   const [consentFull, setConsentFull] = useState(false)
   const consentId = useId()
+  // Согласие одноразовое: как только полный доступ включён, галочка снимается, и после
+  // выключения повторное включение снова требует согласия.
+  if (settings.accessLevel === 'full' && consentFull) setConsentFull(false)
 
   const chooseLevel = (next: SettingsData['accessLevel']): void => {
     if (next === 'full' && settings.accessLevel !== 'full') {
@@ -160,8 +163,12 @@ function ListSetting({
       return
     }
     const next = addListItem(items, draft)
+    if (!next) {
+      setError('Это уже есть в списке')
+      return
+    }
     setDraft('')
-    if (next) void run(patch(next))
+    void run(patch(next))
   }
 
   return (

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { splitTasks, STATUS_LABEL } from '../../../../shared/ui/tasks'
 import { TASK_STATUSES } from '../../../../shared/types'
 import type { TaskItem } from '../../../../shared/luna'
@@ -8,8 +8,19 @@ import { useMemorySnapshot } from '../../state/useMemorySnapshot'
 
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))
 
+/** Задача, которая переехала в другую колонку: её список статусов получит фокус снова. */
+let refocusTask: string | null = null
+
 function TaskCard({ task }: { task: TaskItem }): ReactElement {
   const labelId = `task-${task.id}`
+  const selectRef = useRef<HTMLSelectElement>(null)
+
+  useEffect(() => {
+    if (refocusTask !== task.id) return
+    refocusTask = null
+    selectRef.current?.focus()
+  }, [task.id])
+
   return (
     <li className="list-card">
       <div className="list-card-main">
@@ -21,11 +32,15 @@ function TaskCard({ task }: { task: TaskItem }): ReactElement {
       </div>
       <div className="list-card-tools">
         <Select
+          ref={selectRef}
           aria-label="Статус задачи"
           aria-describedby={labelId}
           value={task.status}
           options={STATUS_OPTIONS}
-          onChange={(status) => window.luna.updateTaskStatus(task.id, status)}
+          onChange={(status) => {
+            if ((status === 'done') !== (task.status === 'done')) refocusTask = task.id
+            window.luna.updateTaskStatus(task.id, status)
+          }}
         />
         <ConfirmDelete label={task.title} onConfirm={() => window.luna.deleteTask(task.id)} />
       </div>
@@ -67,7 +82,7 @@ export function TasksView(): ReactElement {
   const { active, done } = splitTasks(data?.tasks ?? [])
   return (
     <section className="mv-section" aria-labelledby="mv-section-title">
-      <h1 id="mv-section-title" className="mv-section-title">
+      <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Задачи
       </h1>
       <div className="list-columns">

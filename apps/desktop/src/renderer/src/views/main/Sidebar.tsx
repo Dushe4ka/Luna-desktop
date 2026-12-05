@@ -14,11 +14,15 @@ function useActiveTaskCount(): number {
 
   useEffect(() => {
     let alive = true
+    // Номер запроса: ответ на старый запрос не перезаписывает более свежий.
+    let latest = 0
     const load = (): void => {
+      const request = ++latest
       window.luna
         .listMemory()
         .then((m) => {
-          if (alive) setCount(m.tasks.filter((t) => ACTIVE_STATUSES.has(t.status)).length)
+          if (alive && request === latest)
+            setCount(m.tasks.filter((t) => ACTIVE_STATUSES.has(t.status)).length)
         })
         .catch(() => {
           // Память недоступна — счётчик не показываем.

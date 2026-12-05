@@ -261,9 +261,10 @@
   box-shadow: none;
 }
 
-.composer-badge.danger {
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-  color: var(--danger);
+/* Полный доступ — свой розовый, как контур значка; не путается с ошибкой. */
+.composer-badge.full {
+  border-color: color-mix(in srgb, var(--full-access) 55%, transparent);
+  color: var(--full-access);
 }
 
 .composer-model {
@@ -290,6 +291,8 @@
 .composer-input {
   flex: 1;
   min-width: 0;
+  /* Одна строка — ровно высота кнопки: отступы 8 + строка 24 + 8. */
+  min-height: var(--control-h);
   padding: var(--space-2) 0;
   border: 0;
   outline: none;

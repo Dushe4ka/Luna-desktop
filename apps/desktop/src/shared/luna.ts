@@ -54,17 +54,46 @@ export interface JournalItem {
   detail: string
 }
 
-/** Группы записей журнала для фильтров экрана. */
+/** Виды записей журнала действий Луны. */
+export const JOURNAL_KINDS = [
+  'read',
+  'read_refused',
+  'tool_proposed',
+  'tool_invalid',
+  'tool_denied',
+  'approval_requested',
+  'approval_granted',
+  'approval_denied',
+  'approval_auto',
+  'settings_changed',
+  'action_done',
+  'action_failed',
+  'stop',
+  'summary'
+] as const
+export type JournalKind = (typeof JOURNAL_KINDS)[number]
+
+/**
+ * Группы записей журнала для фильтров экрана. Каждый вид — ровно в одной группе;
+ * изменение настроек и сжатие беседы — тоже действия Луны.
+ */
 export const JOURNAL_GROUPS: Record<
   'read' | 'actions' | 'approvals' | 'refusals' | 'stops',
-  string[]
+  readonly string[]
 > = {
   read: ['read'],
-  actions: ['action_done', 'action_failed', 'tool_proposed', 'tool_invalid'],
+  actions: [
+    'action_done',
+    'action_failed',
+    'tool_proposed',
+    'tool_invalid',
+    'settings_changed',
+    'summary'
+  ],
   approvals: ['approval_requested', 'approval_granted', 'approval_auto'],
   refusals: ['approval_denied', 'tool_denied', 'read_refused'],
   stops: ['stop']
-}
+} satisfies Record<string, readonly JournalKind[]>
 
 /** Настройки для экрана. Ключ отдаём только признаком «сохранён». */
 export interface SettingsData {

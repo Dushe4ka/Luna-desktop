@@ -7,11 +7,14 @@ export function useMemorySnapshot(): MemorySnapshot | null {
 
   useEffect(() => {
     let active = true
+    // Номер запроса: ответ на старый запрос не перезаписывает более свежий.
+    let latest = 0
     const load = (): void => {
+      const request = ++latest
       window.luna
         .listMemory()
         .then((next) => {
-          if (active) setData(next)
+          if (active && request === latest) setData(next)
         })
         .catch(() => {
           // Главный процесс недоступен — остаётся прежнее значение до следующего события.

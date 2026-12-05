@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { LAYER_LABEL, SOURCE_LABEL, STATUS_LABEL } from '../../../../shared/ui/tasks'
 import { IconButton } from '../../components/Button'
 import { useMemorySnapshot } from '../../state/useMemorySnapshot'
 
@@ -18,7 +19,7 @@ export function MemoryPanel(): ReactElement {
             <div className="pn-item-main">
               <div>{t.title}</div>
               <div className="pn-meta">
-                {t.status}
+                {STATUS_LABEL[t.status]}
                 {t.due ? `, срок ${t.due}` : ''}
                 {t.summary ? ` · ${t.summary}` : ''}
               </div>
@@ -43,7 +44,7 @@ export function MemoryPanel(): ReactElement {
             <div className="pn-item-main">
               <div>{m.content}</div>
               <div className="pn-meta">
-                {m.layer} · {m.source === 'explicit' ? 'вы попросили' : 'предложено'}
+                {LAYER_LABEL[m.layer]} · {SOURCE_LABEL[m.source]}
               </div>
             </div>
             <IconButton

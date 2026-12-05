@@ -22,6 +22,17 @@ const formatTime = (iso: string): string =>
 const formatDay = (iso: string): string =>
   new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 
+/** Записи с устойчивыми ключами: не зависят от фильтра; одинаковые записи нумеруются. */
+function withKeys(items: JournalItem[]): (JournalItem & { key: string })[] {
+  const seen = new Map<string, number>()
+  return items.map((it) => {
+    const base = `${it.ts}|${it.kind}|${it.detail}`
+    const n = seen.get(base) ?? 0
+    seen.set(base, n + 1)
+    return { ...it, key: `${base}|${n}` }
+  })
+}
+
 /** Раздел «Журнал»: последние записи, только чтение, с фильтром по виду. */
 export function JournalView(): ReactElement {
   const [items, setItems] = useState<JournalItem[] | null>(null)
@@ -38,7 +49,7 @@ export function JournalView(): ReactElement {
 
   useEffect(load, [load])
 
-  const shown = (items ?? []).filter(
+  const shown = withKeys(items ?? []).filter(
     (it) => filter === 'all' || JOURNAL_GROUPS[filter].includes(it.kind)
   )
 
@@ -70,7 +81,7 @@ export function JournalView(): ReactElement {
       ) : (
         <ol className="journal-list">
           {shown.map((it, i) => (
-            <li key={`${it.ts}-${i}`} className="journal-row">
+            <li key={it.key} className="journal-row">
               {(i === 0 || dayKey(shown[i - 1].ts) !== dayKey(it.ts)) && (
                 <p className="journal-day">{formatDay(it.ts)}</p>
               )}

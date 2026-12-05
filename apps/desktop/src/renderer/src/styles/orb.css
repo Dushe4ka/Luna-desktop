@@ -62,7 +62,7 @@
     0 0 0 1px var(--orb-rim),
     0 0 22px var(--orb-glow),
     inset -10px -8px 18px var(--orb-shade);
-  transition: box-shadow 0.4s;
+  transition: box-shadow calc(var(--dur) * 1.6) var(--ease);
 }
 
 .orb .halo {

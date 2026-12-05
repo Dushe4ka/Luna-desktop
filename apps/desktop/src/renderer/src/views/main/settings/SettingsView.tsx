@@ -59,7 +59,7 @@ export function SettingsView({
             </button>
           ))}
         </nav>
-        <div className="st-panel" aria-labelledby="st-category-title">
+        <section className="st-panel" aria-labelledby="st-category-title">
           <h2 id="st-category-title" className="st-title">
             {category.title}
           </h2>
@@ -75,7 +75,7 @@ export function SettingsView({
           ) : (
             <p className="field-hint">Загружаю настройки…</p>
           )}
-        </div>
+        </section>
       </div>
     </section>
   )
