@@ -73,3 +73,20 @@ export function cursorLinks(
   })
   return out
 }
+
+/** Новый размер области: звёзды остаются, координаты растягиваются пропорционально. */
+export function rescaleStars(
+  stars: Star[],
+  fromW: number,
+  fromH: number,
+  w: number,
+  h: number
+): void {
+  if (fromW <= 0 || fromH <= 0) return
+  const kx = w / fromW
+  const ky = h / fromH
+  for (const s of stars) {
+    s.x *= kx
+    s.y *= ky
+  }
+}

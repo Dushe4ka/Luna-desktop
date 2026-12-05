@@ -1,0 +1,326 @@
+/*
+ * Чат полного окна (спека §5 «Чат», §7). Общей подложки у ленты нет: стекло только
+ * у сообщений, карточки подтверждения и поля ввода — между ними видны звёзды фона.
+ * Только токены из tokens.css, без литералов цвета.
+ */
+
+.chat {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Canvas фона позиционирован: слои поверх него тоже позиционируем, чтобы они были выше. */
+.chat-feed,
+.chat-empty,
+.chat-bottom {
+  position: relative;
+  min-width: 0;
+}
+
+/* Матовое стекло: общее для пузырей, карточки, поля ввода и кнопок-примеров. */
+.glass {
+  border: 1px solid var(--border);
+  background: var(--bubble-luna);
+  box-shadow: var(--shadow-1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* ---------- Лента ---------- */
+.chat-feed {
+  min-height: 0;
+  padding: var(--space-6) var(--space-5) var(--space-4);
+  overflow-y: auto;
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chat-row.user {
+  align-items: flex-end;
+}
+
+.chat-row.approval {
+  align-items: stretch;
+}
+
+.bubble {
+  max-width: min(82%, 620px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-l);
+  font-size: var(--fs-14);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Угол со стороны говорящего острее: видно, чья реплика, без подписей. */
+.bubble.user {
+  border-bottom-right-radius: var(--radius-s);
+  background: var(--bubble-user);
+  white-space: pre-wrap;
+}
+
+.bubble.luna {
+  border-top-left-radius: var(--radius-s);
+  background: var(--bubble-luna);
+}
+
+/* Ошибка провайдера или модели: пузырь Луны с иконкой и красной кромкой. */
+.bubble.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-left: 3px solid var(--danger);
+}
+
+.bubble.error svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--danger);
+}
+
+.bubble-error-text {
+  white-space: pre-wrap;
+}
+
+/* Разметка ответа внутри пузыря — на токенах темы. */
+.bubble .reply-body {
+  line-height: 1.55;
+}
+
+.bubble .reply-list li {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.bubble .reply-body :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  background: var(--surface);
+}
+
+.chat-note {
+  max-width: min(82%, 620px);
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  overflow-wrap: anywhere;
+}
+
+/* Карточка подтверждения в ленте — тоже стекло. */
+.chat-row.approval .approval-card {
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* «Думает»: три точки цвета ИИ. При «уменьшить движение» — неподвижны. */
+.typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.55em;
+  padding-inline: var(--space-1);
+}
+
+.typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ai);
+  opacity: 0.85;
+  animation: chat-typing calc(var(--dur) * 5) var(--ease) infinite;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: var(--dur);
+}
+
+.typing i:nth-child(3) {
+  animation-delay: calc(var(--dur) * 2);
+}
+
+@keyframes chat-typing {
+  0%,
+  70%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing i {
+    animation: none;
+  }
+}
+
+/* ---------- Пустая беседа ---------- */
+.chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 0;
+  padding: var(--space-8) var(--space-5);
+  overflow-y: auto;
+}
+
+.chat-empty-title {
+  margin: 0;
+  font-size: var(--fs-28);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.chat-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-example {
+  width: 100%;
+  height: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.chat-example:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+
+/* ---------- Поле ввода ---------- */
+.chat-bottom {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: calc(760px + 2 * var(--space-5));
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.composer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-12);
+}
+
+.composer-badge {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.composer-badge.danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.composer-model {
+  min-width: 0;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-l);
+  transition: border-color var(--dur) var(--ease);
+}
+
+.composer:has(.composer-input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: 20px;
+  resize: none;
+  overflow-y: hidden;
+}
+
+.composer-input::placeholder {
+  color: var(--text-3);
+}
+
+/* Кольцо фокуса — у всего поля (правило выше), у самого textarea его нет. */
+.composer-input:focus-visible {
+  outline: none;
+}
+
+.composer-btn.send {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.composer-btn.send:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  color: var(--accent-ink);
+}
+
+.composer-btn.stop {
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
+}

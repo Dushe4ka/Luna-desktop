@@ -19,6 +19,7 @@ export type IconName =
   | 'moon'
   | 'sun'
   | 'check'
+  | 'alert'
 
 /** Контуры иконок в сетке 24×24. Цвет — от текста (currentColor). */
 const PATHS: Record<IconName, ReactElement> = {
@@ -86,7 +87,13 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
     </>
   ),
-  check: <path d="m5 12.5 4.5 4.5L19 7.5" />
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.75v5M12 16.25v.01" />
+    </>
+  )
 }
 
 /** Встроенная SVG-иконка. Декоративная: подпись даёт кнопка вокруг неё. */

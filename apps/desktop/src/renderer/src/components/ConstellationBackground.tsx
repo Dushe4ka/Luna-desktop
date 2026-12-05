@@ -1,10 +1,11 @@
-import { useEffect, useRef, type CSSProperties, type ReactElement, type RefObject } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactElement } from 'react'
 import type { Density } from '../../../shared/types'
 import {
   STAR_COUNT,
   cursorLinks,
   links,
   makeStars,
+  rescaleStars,
   stepStars,
   type Star
 } from '../../../shared/ui/constellation'
@@ -12,8 +13,11 @@ import {
 export interface ConstellationBackgroundProps {
   density: Density
   enabled: boolean
-  /** Элемент, на котором ловится курсор. По умолчанию — родитель canvas. */
-  pointerTarget?: RefObject<HTMLElement | null>
+  /**
+   * Элемент, на котором ловится курсор; уже смонтированный (например, из состояния
+   * через callback-ref). Пока его нет — курсор ловится на родителе canvas.
+   */
+  pointerTarget?: HTMLElement | null
 }
 
 const MAX_DT = 0.05 // секунд: после паузы звёзды не «прыгают»
@@ -41,7 +45,7 @@ export function ConstellationBackground({
     const ctx = canvas?.getContext('2d')
     if (!canvas || !container || !ctx || !enabled) return
 
-    const target = pointerTarget?.current ?? container
+    const target = pointerTarget ?? container
     const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const root = document.documentElement
 
@@ -118,15 +122,37 @@ export function ConstellationBackground({
       }
     }
 
+    /**
+     * Новый размер или плотность пикселей. Звёзды создаются, когда размер впервые известен;
+     * дальше только растягиваются вслед за областью — без мигания при изменении окна.
+     */
     const resize = (): void => {
       const rect = container.getBoundingClientRect()
+      if (stars.length === 0) {
+        if (rect.width > 0 && rect.height > 0)
+          stars = makeStars(STAR_COUNT[density], rect.width, rect.height, Math.random)
+      } else {
+        rescaleStars(stars, width, height, rect.width, rect.height)
+      }
       width = rect.width
       height = rect.height
       dpr = window.devicePixelRatio || 1
       canvas.width = Math.max(1, Math.round(width * dpr))
       canvas.height = Math.max(1, Math.round(height * dpr))
-      stars = makeStars(STAR_COUNT[density], width, height, Math.random)
       sync()
+    }
+
+    // Окно перешло на монитор с другой плотностью пикселей: запрос на текущую плотность
+    // перестаёт совпадать — пересчитываем canvas и слушаем уже новую плотность.
+    let dprQuery: MediaQueryList | null = null
+    const onDprChange = (): void => {
+      watchDpr()
+      resize()
+    }
+    const watchDpr = (): void => {
+      dprQuery?.removeEventListener('change', onDprChange)
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+      dprQuery.addEventListener('change', onDprChange)
     }
 
     const onPointerMove = (e: PointerEvent): void => {
@@ -151,6 +177,7 @@ export function ConstellationBackground({
     target.addEventListener('pointerleave', onPointerLeave)
     document.addEventListener('visibilitychange', sync)
     reducedQuery.addEventListener('change', sync)
+    watchDpr()
     resize()
 
     return () => {
@@ -163,6 +190,7 @@ export function ConstellationBackground({
       target.removeEventListener('pointerleave', onPointerLeave)
       document.removeEventListener('visibilitychange', sync)
       reducedQuery.removeEventListener('change', sync)
+      dprQuery?.removeEventListener('change', onDprChange)
     }
   }, [density, enabled, pointerTarget])
 

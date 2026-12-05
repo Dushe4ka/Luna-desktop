@@ -5,6 +5,7 @@ import {
   cursorLinks,
   links,
   makeStars,
+  rescaleStars,
   stepStars
 } from '../../src/shared/ui/constellation'
 
@@ -57,5 +58,24 @@ describe('созвездия', () => {
     const a = makeStars(3, 100, 100, seq([0.1, 0.5, 0.9]))
     const b = makeStars(3, 100, 100, seq([0.1, 0.5, 0.9]))
     expect(a).toEqual(b)
+  })
+})
+
+describe('созвездия: смена размера', () => {
+  it('звёзды сохраняются, координаты масштабируются пропорционально', () => {
+    const stars = [
+      { x: 100, y: 50, vx: 1, vy: 2, r: 1 },
+      { x: 400, y: 300, vx: -1, vy: 0, r: 1.5 }
+    ]
+    const same = stars
+    rescaleStars(stars, 800, 600, 400, 1200)
+    expect(stars).toBe(same)
+    expect(stars[0]).toEqual({ x: 50, y: 100, vx: 1, vy: 2, r: 1 })
+    expect(stars[1]).toEqual({ x: 200, y: 600, vx: -1, vy: 0, r: 1.5 })
+  })
+  it('из нулевого размера не масштабирует (нет пропорции)', () => {
+    const stars = [{ x: 10, y: 20, vx: 0, vy: 0, r: 1 }]
+    rescaleStars(stars, 0, 0, 400, 300)
+    expect(stars[0]).toMatchObject({ x: 10, y: 20 })
   })
 })

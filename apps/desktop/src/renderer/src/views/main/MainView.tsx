@@ -11,7 +11,7 @@ import { isOneOf } from '../../../../shared/types'
 import { useSettings } from '../../state/useSettings'
 import { useSnapshot } from '../../state/useSnapshot'
 import { useTheme } from '../../state/useTheme'
-import { ChatPlaceholder } from './ChatPlaceholder'
+import { ChatView } from './ChatView'
 import { JournalView } from './JournalView'
 import { MemoryView } from './MemoryView'
 import { SettingsView } from './SettingsView'
@@ -109,7 +109,7 @@ export default function MainView(): ReactElement {
         snapshot={snapshot}
       />
       <main className="mv-content">
-        {section === 'chat' && <ChatPlaceholder />}
+        {section === 'chat' && <ChatView snapshot={snapshot} settings={settings} />}
         {section === 'tasks' && <TasksView />}
         {section === 'memory' && <MemoryView />}
         {section === 'journal' && <JournalView />}
