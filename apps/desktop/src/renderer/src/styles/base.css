@@ -70,6 +70,8 @@ select {
 /* Ответ Луны (Reply): абзацы, списки, код. В пузыре ленты уточняется в chat.css. */
 .reply-body {
   display: grid;
+  /* Колонка не шире пузыря: длинная строка кода прокручивается внутри блока. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -110,8 +112,9 @@ select {
   border-radius: var(--radius-s);
   background: var(--surface);
   font: var(--fs-13) / 1.5 var(--font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* Код не переносится: перенос ломает отступы (Python). Длинные строки — прокрутка. */
+  white-space: pre;
+  overflow-x: auto;
   user-select: text;
 }
 

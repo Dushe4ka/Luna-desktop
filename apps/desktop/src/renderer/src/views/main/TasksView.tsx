@@ -85,10 +85,13 @@ export function TasksView(): ReactElement {
       <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Задачи
       </h1>
-      <div className="list-columns">
-        <Column title="Активные" empty="Активных задач нет" tasks={active} />
-        <Column title="Готовые" empty="Готовых пока нет" tasks={done} />
-      </div>
+      {/* До первого ответа пустых состояний не показываем: «задач нет» мелькало бы зря. */}
+      {data && (
+        <div className="list-columns">
+          <Column title="Активные" empty="Активных задач нет" tasks={active} />
+          <Column title="Готовые" empty="Готовых пока нет" tasks={done} />
+        </div>
+      )}
     </section>
   )
 }

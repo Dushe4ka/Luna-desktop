@@ -25,7 +25,14 @@
   transition:
     background-color var(--dur) var(--ease),
     border-color var(--dur) var(--ease),
-    color var(--dur) var(--ease);
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+/* Нажатие: лёгкое сжатие — отклик без смены размера в раскладке. */
+.btn:not(:disabled):active,
+.icon-btn:not(:disabled):active {
+  transform: scale(0.97);
 }
 
 .btn:disabled,
@@ -88,7 +95,8 @@
   cursor: pointer;
   transition:
     background-color var(--dur) var(--ease),
-    color var(--dur) var(--ease);
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
 }
 
 .icon-btn-32 {

@@ -37,28 +37,31 @@ export function MemoryView(): ReactElement {
       <h1 id="mv-section-title" className="mv-section-title" tabIndex={-1}>
         Память
       </h1>
-      <div className="memory-grid">
-        {MEMORY_LAYERS.map((layer) => {
-          const items = memories.filter((m) => m.layer === layer)
-          return (
-            <section key={layer} className="list-panel" aria-label={LAYERS[layer].title}>
-              <h2 className="list-heading">
-                {LAYERS[layer].title}
-                <span className="list-count">{items.length}</span>
-              </h2>
-              {items.length === 0 ? (
-                <p className="list-empty">{LAYERS[layer].empty}</p>
-              ) : (
-                <ul className="memory-list">
-                  {items.map((m) => (
-                    <MemoryRow key={m.id} item={m} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          )
-        })}
-      </div>
+      {/* До первого ответа пустых состояний не показываем: «пока пусто» мелькало бы зря. */}
+      {data && (
+        <div className="memory-grid">
+          {MEMORY_LAYERS.map((layer) => {
+            const items = memories.filter((m) => m.layer === layer)
+            return (
+              <section key={layer} className="list-panel" aria-label={LAYERS[layer].title}>
+                <h2 className="list-heading">
+                  {LAYERS[layer].title}
+                  <span className="list-count">{items.length}</span>
+                </h2>
+                {items.length === 0 ? (
+                  <p className="list-empty">{LAYERS[layer].empty}</p>
+                ) : (
+                  <ul className="memory-list">
+                    {items.map((m) => (
+                      <MemoryRow key={m.id} item={m} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

@@ -126,6 +126,18 @@
   transition: border-color var(--dur) var(--ease);
 }
 
+.st-radio:hover {
+  border-color: color-mix(in srgb, var(--border), var(--text) 25%);
+}
+
+.st-consent:hover {
+  border-color: color-mix(in srgb, var(--warning) 75%, transparent);
+}
+
+.st-group:disabled .st-radio:hover {
+  border-color: var(--border);
+}
+
 .st-radio:has(input:checked) {
   border-color: var(--accent);
 }

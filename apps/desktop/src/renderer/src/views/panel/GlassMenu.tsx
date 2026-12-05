@@ -44,7 +44,7 @@ export function GlassMenu({ mode }: { mode: LunaSnapshot['mode'] }): ReactElemen
           >
             <span className="pn-dot" aria-hidden="true" />
             <span className="pn-label">
-              {item.id === 'mode' ? `Режим: ${MODE_LABELS[mode]}` : item.label}
+              {item.id === 'mode' ? `Режим: ${MODE_LABELS[mode].toLowerCase()}` : item.label}
             </span>
             {item.hint && <kbd>{item.hint}</kbd>}
           </button>
