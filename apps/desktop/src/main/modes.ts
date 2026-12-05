@@ -17,6 +17,21 @@ export interface ModeDeps {
   clearTimer(handle: unknown): void
 }
 
+export interface ResignState {
+  mode: ViewMode
+  transitioning: boolean
+  mainVisible: boolean
+  mainFullScreen: boolean
+}
+
+/**
+ * Сворачивать ли полное окно в значок, когда пользователь ушёл в другую программу.
+ * Полноэкранное окно не трогаем: уход со своего пространства — не просьба закрыть Луну.
+ */
+export function shouldCollapseOnResign(s: ResignState): boolean {
+  return s.mode === 'window' && !s.transitioning && s.mainVisible && !s.mainFullScreen
+}
+
 /**
  * Один режим на экране: значок или полное окно. Переход: окно-источник играет «уход»,
  * сообщает о завершении (или истекает таймаут), затем прячем его и показываем другое.

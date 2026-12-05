@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { LEAVE_TIMEOUT_MS, ModeController, type ModeDeps } from '../../src/main/modes'
+import {
+  LEAVE_TIMEOUT_MS,
+  ModeController,
+  shouldCollapseOnResign,
+  type ModeDeps
+} from '../../src/main/modes'
 import type { ViewMode } from '../../src/shared/types'
 
 function setup(
@@ -100,5 +105,25 @@ describe('ModeController', () => {
     expect(c.current()).toBe('window')
     expect(warn).toHaveBeenCalledWith('Режим не сохранён:', 'EACCES')
     warn.mockRestore()
+  })
+})
+
+describe('shouldCollapseOnResign', () => {
+  const base = {
+    mode: 'window' as ViewMode,
+    transitioning: false,
+    mainVisible: true,
+    mainFullScreen: false
+  }
+
+  it('сворачивает видимое полное окно при уходе в другую программу', () => {
+    expect(shouldCollapseOnResign(base)).toBe(true)
+  })
+
+  it('не трогает режим значка, переход, скрытое и полноэкранное окно', () => {
+    expect(shouldCollapseOnResign({ ...base, mode: 'orb' })).toBe(false)
+    expect(shouldCollapseOnResign({ ...base, transitioning: true })).toBe(false)
+    expect(shouldCollapseOnResign({ ...base, mainVisible: false })).toBe(false)
+    expect(shouldCollapseOnResign({ ...base, mainFullScreen: true })).toBe(false)
   })
 })

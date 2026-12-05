@@ -5,7 +5,7 @@ import { openMemoryStore } from './chat'
 import { setExcludedApps } from './context/screen'
 import { registerIpc } from './ipc'
 import { toggleInput } from './menu-actions'
-import { ModeController, setModes } from './modes'
+import { ModeController, setModes, shouldCollapseOnResign } from './modes'
 import { keyAccount, migrateLegacySecrets } from './secrets'
 import { getSettings, loadSettings, saveSettings } from './settings'
 import { initState, update } from './state'
@@ -14,6 +14,7 @@ import {
   createMainWindow,
   createOrbWindow,
   createPanelWindow,
+  getMainWindow,
   hideMain,
   hideOrb,
   hidePanel,
@@ -109,6 +110,18 @@ app.whenReady().then(async () => {
   bind(HOTKEY_INPUT, toggleInput)
   bind(HOTKEY_MODE, () => modes.toggle())
   if (hotkeyErrors.length > 0) update({ hotkeyErrors })
+
+  // Ушли в другую программу — полное окно сворачивается в значок; «поверх всех» только значок.
+  app.on('did-resign-active', () => {
+    const main = getMainWindow()
+    const collapse = shouldCollapseOnResign({
+      mode: modes.current(),
+      transitioning: modes.isTransitioning(),
+      mainVisible: main?.isVisible() ?? false,
+      mainFullScreen: main?.isFullScreen() ?? false
+    })
+    if (collapse) modes.set('orb')
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
