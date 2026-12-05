@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactElement, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactElement, ReactNode, Ref } from 'react'
 import { Icon, type IconName } from './Icon'
 
 type NativeButton = ButtonHTMLAttributes<HTMLButtonElement>
@@ -7,6 +7,7 @@ export interface ButtonProps extends NativeButton {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   icon?: IconName
   children?: ReactNode
+  ref?: Ref<HTMLButtonElement>
 }
 
 const join = (...names: (string | false | undefined)[]): string => names.filter(Boolean).join(' ')
@@ -33,6 +34,7 @@ export interface IconButtonProps extends Omit<NativeButton, 'children'> {
   /** Подпись для чтения с экрана и всплывающая подсказка. */
   label: string
   size?: 32 | 40
+  ref?: Ref<HTMLButtonElement>
 }
 
 /** Круглая кнопка-иконка 32 или 40 px с обязательной подписью. */
