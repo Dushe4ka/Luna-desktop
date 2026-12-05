@@ -329,6 +329,8 @@ export async function submit(text: string): Promise<void> {
   const writeDb = (write: (service: ConversationService, id: string) => void): void => {
     if (!svc || !conv) return
     try {
+      // Беседу удалили посреди хода: писать некуда, это не сбой базы.
+      if (!svc.has(conv.id)) return
       write(svc, conv.id)
     } catch (error) {
       dbFailed(error)
@@ -458,34 +460,36 @@ export async function submit(text: string): Promise<void> {
 /** Если диалог стал длинным, старые реплики уходят в сводку. Ошибка сводки не мешает работе. */
 async function compressIfLong(current: ModelProvider, convId: string | null): Promise<void> {
   if (compressing) return
-  if (convId && conversations) {
-    const svc = conversations
-    const pending = svc.forCompression(convId, HISTORY_LIMIT)
-    if (!pending) return
+  // Сбой базы или сводки после удачного ответа не должен стать «Ошибкой модели».
+  try {
+    if (convId && conversations) {
+      const svc = conversations
+      const pending = svc.forCompression(convId, HISTORY_LIMIT)
+      if (!pending) return
+      compressing = true
+      try {
+        const summary = await summarizeHistory(current, svc.summary(convId), pending.messages)
+        // Отметка сдвигается только после удачной сводки; сообщения беседы не удаляются.
+        svc.setSummary(convId, summary, pending.until)
+        journal({ kind: 'summary', detail: `сжато реплик: ${pending.messages.length}` })
+      } finally {
+        compressing = false
+      }
+      return
+    }
+    if (fallbackHistory.length <= HISTORY_LIMIT * 2) return
     compressing = true
+    const old = fallbackHistory.slice(0, fallbackHistory.length - HISTORY_LIMIT)
     try {
-      const summary = await summarizeHistory(current, svc.summary(convId), pending.messages)
-      // Отметка сдвигается только после удачной сводки; сообщения беседы не удаляются.
-      svc.setSummary(convId, summary, pending.until)
-      journal({ kind: 'summary', detail: `сжато реплик: ${pending.messages.length}` })
-    } catch {
-      // Сводка не получилась: отметка прежняя, реплики попадут в следующую попытку.
+      fallbackSummary = await summarizeHistory(current, fallbackSummary, old)
+      fallbackHistory.splice(0, old.length)
+      journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
     } finally {
       compressing = false
     }
-    return
-  }
-  if (fallbackHistory.length <= HISTORY_LIMIT * 2) return
-  compressing = true
-  const old = fallbackHistory.slice(0, fallbackHistory.length - HISTORY_LIMIT)
-  try {
-    fallbackSummary = await summarizeHistory(current, fallbackSummary, old)
-    fallbackHistory.splice(0, old.length)
-    journal({ kind: 'summary', detail: `сжато реплик: ${old.length}` })
-  } catch {
-    // Оставляем историю как есть: лучше длиннее, чем потерять реплики.
-  } finally {
-    compressing = false
+  } catch (error) {
+    // Сводка не получилась: отметка и история прежние, реплики попадут в следующую попытку.
+    console.warn('Сжатие истории не удалось:', error instanceof Error ? error.message : error)
   }
 }
 

@@ -108,11 +108,12 @@ describe('ход и беседа', () => {
 describe('ответ вне беседы', () => {
   const stored = [msg(1, 'user'), { ...msg(2, 'assistant'), text: 'готово' }]
 
-  it('ошибка или пауза, которых нет в беседе, — пузырь ошибки', () => {
-    expect(restingReply('error', 'Нет сети', stored, true)).toEqual({
-      text: 'Нет сети',
-      error: true
-    })
+  it('ошибка не рисуется отдельно: она всегда в ленте, а пауза — пузырь ошибки', () => {
+    // Ошибка хранится в беседе сообщением «error»: ни здесь, ни в другой или пустой беседе
+    // (приветствие после «Новой беседы») она отдельным пузырём не всплывает.
+    expect(restingReply('error', 'Нет сети', stored, true)).toBeNull()
+    expect(restingReply('error', 'Нет сети', stored, false)).toBeNull()
+    expect(restingReply('error', 'Нет сети', [], false)).toBeNull()
     expect(restingReply('paused', PAUSE_REPLY, [], false)).toEqual({
       text: PAUSE_REPLY,
       error: true

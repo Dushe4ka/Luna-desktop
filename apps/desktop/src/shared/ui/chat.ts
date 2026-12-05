@@ -80,9 +80,11 @@ export function isTurnHere(turn: TurnTracking, activeId: string | null): boolean
 export const PAUSE_REPLY = 'Луна на паузе. Снимите паузу в меню, чтобы продолжить.'
 
 /**
- * Ответ из состояния Луны, которого нет в беседе: пауза, ошибка вне базы, ответ хода,
- * не записанный в базу. Ошибка и ответ паузы видны в любой беседе, прочее — только в беседе хода.
- * Пауза из меню оставляет в состоянии прошлый ответ: он не ошибка и не для другой беседы.
+ * Ответ из состояния Луны, которого нет в беседе: пауза и ответ хода, не записанный в базу.
+ * Ошибки сюда не попадают: они всегда лежат в ленте сообщением вида «error» (в базе или в ленте
+ * сеанса), поэтому после «Новой беседы» старая ошибка не всплывает. Ответ паузы виден в любой
+ * беседе, прочее — только в беседе хода. Пауза из меню оставляет в состоянии прошлый ответ:
+ * он не ошибка и не для другой беседы.
  */
 export function restingReply(
   state: OrbState | null,
@@ -93,7 +95,8 @@ export function restingReply(
   if (isBusy(state) || !reply) return null
   const lastLuna = messages.findLast((m) => m.role === 'assistant')
   if (lastLuna?.text === reply) return null
-  const error = state === 'error' || (state === 'paused' && reply === PAUSE_REPLY)
+  if (state === 'error') return null
+  const error = state === 'paused' && reply === PAUSE_REPLY
   if (!error && !turnHere) return null
   return { text: reply, error }
 }

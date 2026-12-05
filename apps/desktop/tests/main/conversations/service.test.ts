@@ -17,6 +17,21 @@ beforeEach(() => {
   })
 })
 
+describe('create', () => {
+  it('пустая активная беседа возвращается, а не плодится заново', () => {
+    const first = svc.create()
+    expect(svc.create().id).toBe(first.id)
+    expect(svc.list()).toHaveLength(1)
+  })
+  it('активная беседа с сообщениями — создаётся новая', () => {
+    const first = svc.create()
+    svc.addUserMessage(first.id, 'вопрос')
+    const second = svc.create()
+    expect(second.id).not.toBe(first.id)
+    expect(active).toBe(second.id)
+  })
+})
+
 describe('makeTitle', () => {
   it('короткий текст — целиком, без лишних пробелов', () => {
     expect(makeTitle('  Привет,   Луна  ')).toBe('Привет, Луна')

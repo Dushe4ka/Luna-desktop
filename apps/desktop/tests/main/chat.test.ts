@@ -152,10 +152,12 @@ describe('chat.submit', () => {
     providerGet.mockResolvedValue({ provider: {} })
     runTurn.mockResolvedValue('ответ')
     summarizeHistory.mockRejectedValue(new Error('нет сети'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await submit('первый')
     await submit('второй')
     expect(summarizeHistory).toHaveBeenCalledTimes(1)
     await submit('третий')
+    warn.mockRestore()
     // Отметка не сдвинулась: во второй попытке снова те же старые реплики с самого начала.
     expect(summarizeHistory).toHaveBeenCalledTimes(2)
     const firstTry = summarizeHistory.mock.calls[0][2] as { content: string }[]
@@ -250,5 +252,37 @@ describe('chat.submit', () => {
     const note = getSnapshot().screenNote ?? ''
     expect(note).toContain('Не удалось сохранить беседу')
     expect(note).toContain('Прочитано с экрана: Safari.')
+  })
+
+  it('беседу удалили посреди хода: ответ не пишется, заметки о сбое базы нет', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    const svc = getConversations()!
+    runTurn.mockImplementation(async () => {
+      svc.remove(svc.activeId() ?? '')
+      return 'ответ'
+    })
+    const before = svc.list().length
+    await submit('удалённая беседа')
+    expect(getSnapshot().state).toBe('idle')
+    expect(getSnapshot().screenNote).toBeNull()
+    expect(svc.list()).toHaveLength(before)
+  })
+
+  it('сбой базы при сжатии после хорошего ответа не становится ошибкой модели', async () => {
+    providerGet.mockResolvedValue({ provider: {} })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const svc = getConversations()!
+    runTurn.mockResolvedValue('ответ')
+    await submit('первый')
+    await submit('второй')
+    const spy = vi.spyOn(svc, 'forCompression').mockImplementation(() => {
+      throw new Error('disk I/O error')
+    })
+    await submit('третий')
+    spy.mockRestore()
+    expect(getSnapshot().state).toBe('idle')
+    expect(activeMessages().some((m) => m[2] === 'error')).toBe(false)
+    expect(warn).toHaveBeenCalledWith('Сжатие истории не удалось:', 'disk I/O error')
+    warn.mockRestore()
   })
 })

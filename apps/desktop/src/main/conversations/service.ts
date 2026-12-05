@@ -35,8 +35,16 @@ export class ConversationService {
     return id && this.deps.store.get(id) ? id : null
   }
 
-  /** Пустая «Новая беседа», становится активной. */
+  /** Есть ли беседа в базе (её могли удалить посреди хода). */
+  has(id: string): boolean {
+    return this.deps.store.get(id) !== null
+  }
+
+  /** Пустая «Новая беседа», становится активной; пустая активная беседа не плодится заново. */
   create(): Conversation {
+    const activeId = this.activeId()
+    const active = activeId ? this.deps.store.get(activeId) : null
+    if (active && this.deps.store.countMessages(active.id) === 0) return active
     const c = this.deps.store.create(NEW_TITLE)
     this.deps.setActiveId(c.id)
     this.deps.onChanged()
