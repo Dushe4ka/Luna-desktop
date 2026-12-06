@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { searxngSearch, wikipediaSearch, type SearchOutcome } from '../search'
 import { formatHits, pageText } from '../web-results'
+import { DEFAULT_OPENAI_MODEL } from '../../../shared/providers'
 import type { SearchProviderId } from '../../../shared/types'
 import { asData } from './files'
 import { fail, invalid, ok, parsed, str } from './args'
@@ -70,7 +71,8 @@ function searchWith(
   ctx: ToolContext
 ): Promise<SearchOutcome> {
   const s = ctx.search
-  if (provider === 'openai') return openaiSearch(query, s.model || 'gpt-4.1-mini', s.getOpenAIKey)
+  if (provider === 'openai')
+    return openaiSearch(query, s.model || DEFAULT_OPENAI_MODEL, s.getOpenAIKey)
   if (provider === 'searxng') return searxngSearch(query, s.searxngURL)
   if (provider === 'wikipedia') return wikipediaSearch(query)
   return browserSearch(query, ctx)

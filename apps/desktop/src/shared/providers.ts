@@ -1,8 +1,16 @@
 /**
- * Каталог провайдеров. Все они говорят протоколом OpenAI Chat Completions,
- * поэтому подключаются одним адаптером: меняется только адрес и ключ.
+ * Каталог провайдеров. OpenAI подключается через Responses API, остальные говорят
+ * протоколом OpenAI Chat Completions и подключаются одним адаптером: меняется адрес и ключ.
  * verified — адрес проверен в работе; иначе пометка «проверить» и пользователь может поправить адрес.
  */
+/**
+ * Модель OpenAI по умолчанию. Выбрана сравнением на задачах Луны (06.12.2026): 13/13,
+ * цена $0.10 / $0.50 за 1 млн токенов (вход / выход).
+ */
+export const DEFAULT_OPENAI_MODEL = 'gpt-6-luna'
+/** Прежняя модель по умолчанию: её заменяет миграция настроек версии 3. */
+export const LEGACY_OPENAI_MODEL = 'gpt-4.1-mini'
+
 export interface ProviderInfo {
   id: string
   name: string
@@ -18,7 +26,7 @@ export const PROVIDERS: ProviderInfo[] = [
     id: 'openai',
     name: 'OpenAI',
     baseURL: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4.1-mini',
+    defaultModel: DEFAULT_OPENAI_MODEL,
     needsKey: true,
     verified: true,
     note: 'облако, ключ sk-…'

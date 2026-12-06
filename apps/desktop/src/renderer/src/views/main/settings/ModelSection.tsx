@@ -91,7 +91,7 @@ export function ModelSection({ settings, save, reload }: SectionProps): ReactEle
         key={`model-${settings.provider}`}
         label="Модель"
         value={settings.model}
-        placeholder="например, gpt-4.1-mini или qwen3-vl:8b"
+        placeholder="например, gpt-6-luna или qwen3-vl:8b"
         save={(model) => save({ model })}
       />
 
