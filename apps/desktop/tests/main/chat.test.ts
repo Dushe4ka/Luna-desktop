@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Главный процесс без Electron: окна, журнал, ключи, настройки и агент — заглушки.
 vi.mock('electron', () => ({ app: { quit: vi.fn() } }))
+vi.mock('../../src/main/web/browser', () => ({ browserSearch: vi.fn(), readPage: vi.fn() }))
 vi.mock('../../src/main/windows', () => ({ allWindows: () => [] }))
 const journal = vi.fn()
 vi.mock('../../src/main/journal', () => ({ journal: (...args: unknown[]) => journal(...args) }))

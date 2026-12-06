@@ -1,5 +1,5 @@
 // Реестр инструментов: типы описания инструмента, результата и контекста выполнения.
-
+import type { WebHit, WebPage } from '../web-results'
 import type { MemoryLayer, Persona, SearchProviderId, TaskStatus } from '../../../shared/types'
 import type { ToolSpec } from '../types'
 
@@ -44,6 +44,11 @@ export interface ToolContext {
     model: string
     /** Ключ OpenAI получают по запросу, чтобы ядро агента не зависело от Electron. */
     getOpenAIKey: () => Promise<string | null>
+    /** Встроенный браузер (скрытое окно Chromium); ядро агента о Electron не знает. */
+    browser: {
+      search(query: string): Promise<WebHit[]>
+      read(url: string): Promise<WebPage>
+    }
   }
 }
 

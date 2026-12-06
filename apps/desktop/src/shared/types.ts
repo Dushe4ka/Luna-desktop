@@ -21,7 +21,7 @@ export type ViewMode = (typeof VIEW_MODES)[number]
 export const PERSONAS = ['female', 'male'] as const
 export type Persona = (typeof PERSONAS)[number]
 
-export const SEARCH_PROVIDERS = ['wikipedia', 'searxng', 'openai'] as const
+export const SEARCH_PROVIDERS = ['browser', 'openai', 'searxng', 'wikipedia'] as const
 export type SearchProviderId = (typeof SEARCH_PROVIDERS)[number]
 
 /** Тема оформления: system — по настройке системы. */

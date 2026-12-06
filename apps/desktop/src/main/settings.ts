@@ -56,7 +56,12 @@ export interface Settings {
   orbPosition: { x: number; y: number } | null
   /** Границы полного окна; null — размер по умолчанию. */
   windowBounds: { x: number; y: number; width: number; height: number } | null
+  /** Версия файла настроек: по ней однократно переносим старые значения. */
+  settingsVersion: number
 }
+
+/** 2 — поиск по умолчанию «Браузер» вместо Википедии (06.12.2026). */
+export const SETTINGS_VERSION = 2
 
 /** Разумный предел размера окна из файла настроек. */
 const MAX_WINDOW_SIZE = 10000
@@ -67,7 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   provider: 'openai',
   model: 'gpt-4.1-mini',
   baseURL: '',
-  searchProvider: 'wikipedia',
+  searchProvider: 'browser',
   searxngURL: '',
   vaultDir: join(homedir(), 'Documents', 'Obsidian Vault', 'Память Luna'),
   excludedApps: ['1Password', 'Bitwarden', 'Keychain Access', 'Связка ключей', 'Электронный ключ'],
@@ -81,21 +86,45 @@ export const DEFAULT_SETTINGS: Settings = {
   activeConversationId: null,
   viewMode: 'orb',
   orbPosition: null,
-  windowBounds: null
+  windowBounds: null,
+  settingsVersion: SETTINGS_VERSION
 }
 
 let filePath = ''
 let current: Settings = { ...DEFAULT_SETTINGS }
 
+/**
+ * Однократный перенос старых значений. Версия 1 → 2: Википедия была поиском по умолчанию,
+ * но это не поиск по интернету — переключаем на «Браузер». Выбор, сделанный позже, не трогаем.
+ */
+export function migrateSettings(raw: Partial<Settings>): {
+  settings: Partial<Settings>
+  changed: boolean
+} {
+  const version = typeof raw.settingsVersion === 'number' ? raw.settingsVersion : 1
+  if (version >= SETTINGS_VERSION) return { settings: raw, changed: false }
+  const settings: Partial<Settings> = { ...raw, settingsVersion: SETTINGS_VERSION }
+  if (raw.searchProvider === 'wikipedia') settings.searchProvider = 'browser'
+  return { settings, changed: true }
+}
+
 export function loadSettings(): Settings {
   filePath = join(app.getPath('userData'), 'settings.json')
+  let raw: Partial<Settings>
   try {
-    current = sanitize({
-      ...DEFAULT_SETTINGS,
-      ...(JSON.parse(readFileSync(filePath, 'utf8')) as Partial<Settings>)
-    })
+    raw = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<Settings>
   } catch {
     current = { ...DEFAULT_SETTINGS }
+    return current
+  }
+  const { settings, changed } = migrateSettings(raw)
+  current = sanitize({ ...DEFAULT_SETTINGS, ...settings })
+  if (changed) {
+    try {
+      writeFileSync(filePath, JSON.stringify(current, null, 2), 'utf8')
+    } catch {
+      // Не записали — перенесём при следующем запуске; работаем с перенесёнными значениями.
+    }
   }
   return current
 }
@@ -159,7 +188,11 @@ export function sanitize(input: Settings): Settings {
       input.orbPosition && isNum(input.orbPosition.x) && isNum(input.orbPosition.y)
         ? { x: input.orbPosition.x, y: input.orbPosition.y }
         : null,
-    windowBounds: sanitizeBounds(input.windowBounds)
+    windowBounds: sanitizeBounds(input.windowBounds),
+    settingsVersion:
+      isNum(input.settingsVersion) && input.settingsVersion > 0
+        ? Math.floor(input.settingsVersion)
+        : SETTINGS_VERSION
   }
 }
 

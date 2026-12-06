@@ -1,3 +1,4 @@
+import { browserSearch, readPage } from './web/browser'
 import { randomUUID } from 'node:crypto'
 import {
   autoApprove,
@@ -237,7 +238,8 @@ function toolContext(foreground: FocusedWindow | null, explicitMemory: boolean):
       provider: s.searchProvider,
       searxngURL: s.searxngURL,
       model: s.model,
-      getOpenAIKey: () => getSecret('openai')
+      getOpenAIKey: () => getSecret('openai'),
+      browser: { search: browserSearch, read: readPage }
     }
   }
 }

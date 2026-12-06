@@ -3,6 +3,7 @@ import { IPC } from '../../src/shared/luna'
 
 // База не открывается: запуск не падает, Луна отвечает без сохранения бесед и памяти.
 vi.mock('electron', () => ({ app: { quit: vi.fn() } }))
+vi.mock('../../src/main/web/browser', () => ({ browserSearch: vi.fn(), readPage: vi.fn() }))
 const sent = vi.hoisted(() => [] as unknown[][])
 vi.mock('../../src/main/windows', () => ({
   allWindows: () => [{ webContents: { send: (...args: unknown[]) => sent.push(args) } }]

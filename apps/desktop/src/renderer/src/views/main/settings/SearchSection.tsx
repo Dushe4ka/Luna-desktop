@@ -4,16 +4,28 @@ import { RadioGroup, TextSetting, type SectionProps } from './controls'
 import { useFieldSave } from './useFieldSave'
 
 const SEARCH_OPTIONS: { value: SettingsData['searchProvider']; label: string; hint: string }[] = [
-  { value: 'wikipedia', label: 'Википедия', hint: 'Бесплатно, без ключа.' },
-  { value: 'searxng', label: 'Свой SearXNG', hint: 'Открытый поисковик на вашем сервере.' },
+  {
+    value: 'browser',
+    label: 'Браузер',
+    hint: 'Бесплатно, без ключа: DuckDuckGo во встроенном браузере.'
+  },
   {
     value: 'openai',
     label: 'Поиск OpenAI (запрос уйдёт в OpenAI)',
     hint: 'Нужен ключ OpenAI.'
+  },
+  { value: 'searxng', label: 'Свой SearXNG', hint: 'Открытый поисковик на вашем сервере.' },
+  {
+    value: 'wikipedia',
+    label: 'Википедия',
+    hint: 'Только статьи энциклопедии: погоды, новостей и цен там нет.'
   }
 ]
 
-/** Поиск: Википедия, свой SearXNG с адресом или поиск OpenAI. */
+/**
+ * Поиск: браузер, OpenAI, свой SearXNG или Википедия.
+ * Если выбранный способ не сработал, Луна пробует браузер.
+ */
 export function SearchSection({ settings, save }: SectionProps): ReactElement {
   const search = useFieldSave(save)
   return (

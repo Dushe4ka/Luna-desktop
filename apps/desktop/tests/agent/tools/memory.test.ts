@@ -21,7 +21,16 @@ function ctx(memory: MemoryAccess, persona: 'female' | 'male' = 'female'): ToolC
     memory,
     explicitMemory: true,
     persona,
-    search: { provider: 'wikipedia', searxngURL: '', model: '', getOpenAIKey: async () => null }
+    search: {
+      provider: 'wikipedia',
+      searxngURL: '',
+      model: '',
+      getOpenAIKey: async () => null,
+      browser: {
+        search: async () => [],
+        read: async (url: string) => ({ url, title: '', text: '' })
+      }
+    }
   }
 }
 
