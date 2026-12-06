@@ -26,7 +26,13 @@ const toolContext = {
   foreground: null,
   explicitMemory: false,
   persona: 'female',
-  search: { provider: 'wikipedia', searxngURL: '', model: '', getOpenAIKey: async () => null },
+  search: {
+    provider: 'wikipedia',
+    searxngURL: '',
+    model: '',
+    getOpenAIKey: async () => null,
+    browser: { search: async () => [], read: async (url: string) => ({ url, title: '', text: '' }) }
+  },
   memory: {
     createTask: () => ({ id: 't', title: 'x', due: null }),
     updateTaskStatus: () => null,

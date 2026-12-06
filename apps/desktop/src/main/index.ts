@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut } from 'electron'
+import { app, globalShortcut } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { join } from 'node:path'
 import { openMemoryStore } from './chat'
@@ -10,6 +10,7 @@ import { keyAccount, migrateLegacySecrets } from './secrets'
 import { getSettings, loadSettings, saveSettings } from './settings'
 import { initState, update } from './state'
 import {
+  allWindows,
   broadcast,
   createMainWindow,
   createOrbWindow,
@@ -124,7 +125,7 @@ app.whenReady().then(async () => {
   })
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (allWindows().length === 0) {
       createWindows()
       if (modes.current() === 'orb') showOrb()
       else showMain()

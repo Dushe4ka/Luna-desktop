@@ -60,6 +60,10 @@ export function onceRendered(win: BrowserWindow, apply: () => void): ShowGate {
   return gate
 }
 
+/** Скрытые окна встроенного браузера (поиск, чтение страниц): им состояние Луны не рассылаем. */
+export const webWindowIds = new Set<number>()
+
+/** Окна интерфейса Луны: значок, панель, полное окно. */
 export function allWindows(): BrowserWindow[] {
-  return BrowserWindow.getAllWindows()
+  return BrowserWindow.getAllWindows().filter((w) => !webWindowIds.has(w.id))
 }
