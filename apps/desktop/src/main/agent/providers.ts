@@ -1,10 +1,11 @@
 import OpenAI from 'openai'
 import type { ChatMessage, ModelEvent, ModelProvider, ToolSpec } from './types'
 import type { ProviderConfig } from '../provider'
+import { OpenAIResponsesProvider } from './responses'
 
 /**
  * Адаптер для любого сервера с протоколом OpenAI Chat Completions:
- * OpenAI, Ollama (/v1), LM Studio, vLLM, OpenRouter, Groq и другие.
+ * Ollama (/v1), LM Studio, vLLM, OpenRouter, Groq, DeepSeek и другие.
  */
 export class OpenAICompatibleProvider implements ModelProvider {
   private readonly client: OpenAI
@@ -98,7 +99,17 @@ function toWireMessage(message: ChatMessage): OpenAI.Chat.ChatCompletionMessageP
   return { role: message.role as 'system' | 'user' | 'assistant', content: message.content }
 }
 
+/**
+ * OpenAI — через Responses API (рассуждение и инструменты вместе), остальные серверы —
+ * через совместимый протокол Chat Completions.
+ */
 export function createProvider(config: ProviderConfig): ModelProvider {
+  if (config.provider === 'openai') {
+    return new OpenAIResponsesProvider(config.provider, config.model, {
+      apiKey: config.apiKey,
+      baseURL: config.baseURL
+    })
+  }
   return new OpenAICompatibleProvider(config.provider, config.model, {
     apiKey: config.apiKey,
     baseURL: config.baseURL

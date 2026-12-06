@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { PROVIDERS } from '../shared/providers'
+import { DEFAULT_OPENAI_MODEL, LEGACY_OPENAI_MODEL, PROVIDERS } from '../shared/providers'
 import {
   ACCESS_LEVELS,
   ASSISTANT_MODES,
@@ -60,8 +60,11 @@ export interface Settings {
   settingsVersion: number
 }
 
-/** 2 — поиск по умолчанию «Браузер» вместо Википедии (06.12.2026). */
-export const SETTINGS_VERSION = 2
+/**
+ * 2 — поиск по умолчанию «Браузер» вместо Википедии (06.12.2026).
+ * 3 — модель OpenAI по умолчанию gpt-6-luna вместо gpt-4.1-mini (07.12.2026).
+ */
+export const SETTINGS_VERSION = 3
 
 /** Разумный предел размера окна из файла настроек. */
 const MAX_WINDOW_SIZE = 10000
@@ -70,7 +73,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'openai',
-  model: 'gpt-4.1-mini',
+  model: DEFAULT_OPENAI_MODEL,
   baseURL: '',
   searchProvider: 'browser',
   searxngURL: '',
@@ -94,8 +97,9 @@ let filePath = ''
 let current: Settings = { ...DEFAULT_SETTINGS }
 
 /**
- * Однократный перенос старых значений. Версия 1 → 2: Википедия была поиском по умолчанию,
- * но это не поиск по интернету — переключаем на «Браузер». Выбор, сделанный позже, не трогаем.
+ * Однократный перенос старых значений; выбор, сделанный после переноса, не трогаем.
+ * До версии 2: Википедия была поиском по умолчанию, но это не поиск по интернету — «Браузер».
+ * До версии 3: прежняя модель по умолчанию gpt-4.1-mini у OpenAI — gpt-6-luna.
  */
 export function migrateSettings(raw: Partial<Settings>): {
   settings: Partial<Settings>
@@ -104,7 +108,11 @@ export function migrateSettings(raw: Partial<Settings>): {
   const version = typeof raw.settingsVersion === 'number' ? raw.settingsVersion : 1
   if (version >= SETTINGS_VERSION) return { settings: raw, changed: false }
   const settings: Partial<Settings> = { ...raw, settingsVersion: SETTINGS_VERSION }
-  if (raw.searchProvider === 'wikipedia') settings.searchProvider = 'browser'
+  if (version < 2 && raw.searchProvider === 'wikipedia') settings.searchProvider = 'browser'
+  const openai = (raw.provider ?? 'openai') === 'openai'
+  if (version < 3 && openai && raw.model === LEGACY_OPENAI_MODEL) {
+    settings.model = DEFAULT_OPENAI_MODEL
+  }
   return { settings, changed: true }
 }
 
